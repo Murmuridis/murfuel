@@ -17,8 +17,8 @@ export async function refs(ctx, fuel) {
     }
   };
   const [NL, NLT, BE, FR] = await Promise.all([
-    safe(() => cached(ctx, 'ref:nl', 3 * 3600, nlReference)),
-    safe(() => cached(ctx, 'ref:nlt', 6 * 3600, nlByType)),
+    safe(() => cached(ctx, 'ref:nl', 3 * 3600, () => nlReference(ctx))),
+    safe(() => cached(ctx, 'ref:nlt', 6 * 3600, () => nlByType(ctx))),
     safe(() => cached(ctx, `ref:be:${fuel}`, 3 * 3600, () => beReference(fuel))),
     safe(() => cached(ctx, `ref:fr:${fuel}`, 900, async () => ({ cheapest: await franceCheapest(fuel, 5) }))),
   ]);

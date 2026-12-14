@@ -9,6 +9,8 @@ on:
     paths:
       - "web/**"
       - ".github/workflows/web.yml"
+  schedule:
+    - cron: "17 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -49,6 +51,30 @@ jobs:
       - name: Проверить логику на моках
         working-directory: web
         run: node tools/selftest.mjs
+
+      - name: Скачать данные CBS (Cloudflare они блокируют, GitHub — нет)
+        working-directory: web
+        run: |
+          mkdir -p public/data
+          python3 - <<'PY'
+          import json, urllib.request
+          H = {"User-Agent": "Mozilla/5.0 (compatible; MurFuel/1.0)", "Accept": "application/json"}
+          def get(u):
+              return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=40))["value"]
+          out = {}
+          try:
+              rows = get("https://opendata.cbs.nl/ODataApi/odata/80416ned/TypedDataSet?$format=json&$top=3000")
+              out["daily"] = [{"Perioden": r["Perioden"], "BenzineEuro95_1": r.get("BenzineEuro95_1")} for r in rows[-40:]]
+          except Exception as e:
+              print("::warning title=CBS daily::", e)
+          try:
+              rows = get("https://opendata.cbs.nl/ODataApi/OData/81567NED/TypedDataSet?$format=json&$top=3000")
+              out["monthly"] = [r for r in rows if r.get("Motorbrandstof") == "A047220"][-6:]
+          except Exception as e:
+              print("::warning title=CBS monthly::", e)
+          json.dump(out, open("public/data/cbs.json", "w"), ensure_ascii=False)
+          print({k: len(v) for k, v in out.items()})
+          PY
 
       - name: Опубликовать на Cloudflare Pages
         working-directory: web

@@ -347,7 +347,18 @@ export async function osmNear(lat, lng, rKm) {
 // ---------- Официальные ориентиры по странам ----------
 
 // NL: CBS, средняя цена Euro95 за день (публикуется раз в неделю).
-export async function nlReference() {
+
+// CBS блокирует запросы с Cloudflare (HTTP 406), поэтому при деплое данные кладутся в /data/cbs.json.
+async function cbsStatic(ctx, key) {
+  const url = new URL('/data/cbs.json', ctx.request.url);
+  const r = await fetch(url.toString(), { headers: { 'User-Agent': UA } });
+  if (!r.ok) throw new Error('cbs.json: HTTP ' + r.status);
+  const j = await r.json();
+  if (!j[key] || !j[key].length) throw new Error('cbs.json: нет ' + key);
+  return j[key];
+}
+
+export async function nlReference(ctx) {
   const y = new Date().getUTCFullYear();
   const base = 'https://opendata.cbs.nl/ODataApi/odata/80416ned/TypedDataSet';
   const BROWSER = { 'User-Agent': 'Mozilla/5.0 (compatible; MurFuel/1.0)', Accept: 'application/json;odata=minimalmetadata, */*;q=0.5' };
@@ -370,7 +381,8 @@ export async function nlReference() {
     }
     return null;
   };
-  let rows = await fetchYear(y);
+  let rows = ctx ? await cbsStatic(ctx, 'daily').catch(() => null) : null;
+  if (!rows) rows = await fetchYear(y);
   if (!rows || !rows.some((r) => num(r.BenzineEuro95_1) !== null)) rows = await fetchYear(y - 1);
   if (!rows) throw new Error('CBS: ' + (lastErr ? lastErr.message : 'нет ответа'));
   let best = null;
@@ -392,14 +404,18 @@ export async function nlReference() {
 }
 
 // NL: CBS 81567NED — средняя цена Euro95 за месяц по типу станции (автобан / обычная с персоналом / автомат).
-export async function nlByType() {
+export async function nlByType(ctx) {
   const base = 'https://opendata.cbs.nl/ODataApi/OData/81567NED/TypedDataSet';
   const h = { 'User-Agent': 'Mozilla/5.0 (compatible; MurFuel/1.0)' };
   let j;
-  try {
-    j = await getJson(base, { headers: h });
-  } catch (e) {
-    j = await getJson(base + '?$format=json', { headers: { ...h, Accept: 'application/json' } });
+  const st = ctx ? await cbsStatic(ctx, 'monthly').catch(() => null) : null;
+  if (st) j = { value: st };
+  else {
+    try {
+      j = await getJson(base, { headers: h });
+    } catch (e) {
+      j = await getJson(base + '?$format=json', { headers: { ...h, Accept: 'application/json' } });
+    }
   }
   let best = null;
   for (const r of j.value || []) {
