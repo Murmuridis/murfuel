@@ -51,6 +51,17 @@ assert.ok(v && !v.exact && v.priceRaw === 1.959 && v.price === 2.109 && v.markup
 const be = await (await st.onRequestGet(ctx('lat=51.22&lng=4.40&r=5'))).json();
 const q8 = be.stations.find((x) => x.id === 'ANa2');
 assert.ok(q8 && q8.price <= 1.851 + 1e-9, 'BE: не выше официального максимума');
+{
+  const raw = [1.749, 1.799, 1.869, 1.877, 1.889, 1.889, 2.119, 2.349, 2.579];
+  const st9 = raw.map((r, i) => ({ id: 'x' + i, c: 'NL', src: 'anwb', exact: false, fuel: 'e10', priceRaw: r, price: r + 0.15 }));
+  S.calibrateAnwb(st9);
+  const real = [1.97, 2.0, 2.03, 2.01, 2.02, 2.06, 2.17, 2.14, 2.34];
+  const err = st9.reduce((a, s, i) => a + Math.abs(s.price - real[i]), 0) / 9;
+  assert.ok(err < 0.05, 'калибровка NL: средняя ошибка ' + err);
+  const few = [{ id: 'y', c: 'NL', src: 'anwb', exact: false, fuel: 'e10', priceRaw: 1.9, price: 2.05 }];
+  S.calibrateAnwb(few);
+  assert.equal(few[0].price, 2.05);
+}
 const rr = await (await rf.onRequestGet(ctx('fuel=95'))).json();
 assert.equal(rr.NL.types.month, '2026-11');
 assert.equal(rr.NL.types.unmanned, 1.89);

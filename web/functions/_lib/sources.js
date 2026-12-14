@@ -238,6 +238,37 @@ export const ANWB_MARKUPS = { NL: 0.15, BE: 0.07 };
 export const ANWB_MARKUP_DEFAULT = 0.15;
 export const anwbMarkup = (c) => ANWB_MARKUPS[c] ?? ANWB_MARKUP_DEFAULT;
 
+// Сверка с картой ANWB (Veghel, 9 станций) показала: ANWB растягивает разброс цен ~в 2,5 раза.
+// Реальная цена ≈ медиана + сдвиг + K·(сырая − медиана); K≈0,4, ошибка 0,025 € вместо 0,115 € при плоской надбавке.
+// Сдвиг: NL +0,14, BE +0,06 (Антверпен: реальная средняя 1,72 при сырой медиане 1,659).
+export const ANWB_SPREAD_K = 0.4;
+export const ANWB_SHIFTS = { NL: 0.14, BE: 0.06 };
+export const ANWB_MIN_STATIONS = 6;
+
+function median(a) {
+  const x = [...a].sort((p, q) => p - q);
+  const m = x.length >> 1;
+  return x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2;
+}
+
+/** Пересчитывает индикативные цены ANWB по странам: медиана + сдвиг + K·отклонение. Меняет станции на месте. */
+export function calibrateAnwb(stations) {
+  for (const c of Object.keys(ANWB_SHIFTS)) {
+    const grp = stations.filter((s) => s && s.c === c && s.src === 'anwb' && !s.exact && s.priceRaw !== null && s.priceRaw !== undefined);
+    // медиана считается отдельно по виду топлива
+    for (const f of ['e10', 'e5']) {
+      const g = grp.filter((s) => s.fuel === f);
+      if (g.length < ANWB_MIN_STATIONS) continue;
+      const med = median(g.map((s) => s.priceRaw));
+      for (const s of g) {
+        s.price = Math.round((med + ANWB_SHIFTS[c] + ANWB_SPREAD_K * (s.priceRaw - med)) * 1000) / 1000;
+        s.markup = Math.round((s.price - s.priceRaw) * 1000) / 1000;
+        s.calib = 'spread';
+      }
+    }
+  }
+}
+
 export function parseAnwb(j, fuel) {
   const list = Array.isArray(j) ? j : j.value || j.data || j.items || j.pois || [];
   const out = [];
