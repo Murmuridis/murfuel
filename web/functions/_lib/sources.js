@@ -308,13 +308,29 @@ export async function osmNear(lat, lng, rKm) {
 // NL: CBS, средняя цена Euro95 за день (публикуется раз в неделю).
 export async function nlReference() {
   const y = new Date().getUTCFullYear();
+  const base = 'https://opendata.cbs.nl/ODataApi/odata/80416ned/TypedDataSet';
+  const BROWSER = { 'User-Agent': 'Mozilla/5.0 (compatible; MurFuel/1.0)', Accept: 'application/json;odata=minimalmetadata, */*;q=0.5' };
+  // CBS иногда отвечает 406 на часть вариантов запроса — пробуем по очереди.
+  const variants = (yr) => [
+    [`${base}?$format=json&$filter=substringof('${yr}',Perioden)&$select=Perioden,BenzineEuro95_1`, BROWSER],
+    [`${base}?$filter=substringof('${yr}',Perioden)`, { 'User-Agent': BROWSER['User-Agent'] }],
+    [`${base}?$format=json&$filter=Perioden ge '${yr}0101'`.replace(/ /g, '%20'), BROWSER],
+  ];
+  let lastErr = null;
   const fetchYear = async (yr) => {
-    const u = `https://opendata.cbs.nl/ODataApi/odata/80416ned/TypedDataSet?$format=json&$filter=substringof('${yr}',Perioden)&$select=Perioden,BenzineEuro95_1`;
-    const j = await getJson(u, { headers: { Accept: '*/*' } });
-    return j.value || [];
+    for (const [u, h] of variants(yr)) {
+      try {
+        const j = await getJson(u, { headers: h });
+        return j.value || [];
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    return null;
   };
   let rows = await fetchYear(y);
-  if (!rows.some((r) => num(r.BenzineEuro95_1) !== null)) rows = await fetchYear(y - 1);
+  if (!rows || !rows.some((r) => num(r.BenzineEuro95_1) !== null)) rows = await fetchYear(y - 1);
+  if (!rows) throw new Error('CBS: ' + (lastErr ? lastErr.message : 'нет ответа'));
   let best = null;
   for (const r of rows) {
     const p = num(r.BenzineEuro95_1);
