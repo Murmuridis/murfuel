@@ -230,6 +230,10 @@ function first(...vals) {
   return null;
 }
 
+// ANWB сдвигает цены для сторонних запросов на неизвестную величину (до ±0,25 €),
+// поэтому к цене ANWB добавляется 0,25 € — это верхняя оценка, а не настоящая цена.
+export const ANWB_MARKUP = 0.25;
+
 export function parseAnwb(j, fuel) {
   const list = Array.isArray(j) ? j : j.value || j.data || j.items || j.pois || [];
   const out = [];
@@ -258,7 +262,9 @@ export function parseAnwb(j, fuel) {
       brand: String(first(s.brand, s.brandName, s.title, '')).trim(),
       addr: [street, [first(ad.postalCode, ad.postcode, ''), city].filter(Boolean).join(' ')].filter(Boolean).join(', '),
       lat, lng,
-      price: p.price,
+      price: p.price === null ? null : Math.round((p.price + ANWB_MARKUP) * 1000) / 1000,
+      priceRaw: p.price,
+      markup: ANWB_MARKUP,
       fuel: p.fuel,
       exact: false,
       src: 'anwb',

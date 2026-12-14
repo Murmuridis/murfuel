@@ -149,7 +149,7 @@
       const med = prices[Math.floor(prices.length / 2)];
       const save = (med - top.price) * 50;
       h += `<div class="card hero">
-        <div class="k">Дешевле всего в радиусе ${S.r} км ${top.exact ? '' : '<span class="badge ax" style="background:rgba(255,255,255,.2);color:#fff">≈ ориентир</span>'}</div>
+        <div class="k">Дешевле всего в радиусе ${S.r} км ${top.exact ? '' : '<span class="badge ax" style="background:rgba(255,255,255,.2);color:#fff">≈ индикативная цена</span>'}</div>
         <div class="price">${fmt(top.price)} <small>€/л</small></div>
         <div class="who">${FLAGS[top.c] || ''} ${esc(top.name)}</div>
         <div class="meta">${esc(top.addr)} · ${km(top.dist)} · ${FUEL[top.fuel]}${top.upd ? ' · ' + ago(top.upd) : ''}</div>
@@ -158,7 +158,7 @@
       </div>`;
       const ax = P.find((s) => !s.exact);
       if (exact.length && ax && ax.price < top.price - 0.005) {
-        h += `<div class="card"><div class="note"><span class="badge ax">≈</span> По ориентировочным данным ANWB может быть дешевле: <b>${fmt(ax.price)}</b> — ${FLAGS[ax.c]} ${esc(ax.name)}, ${km(ax.dist)}. Точность ±0,10–0,25 €, проверьте на месте.</div></div>`;
+        h += `<div class="card"><div class="note"><span class="badge ax">≈</span> Возможно дешевле (индикативная цена): <b>${fmt(ax.price)}</b> — ${FLAGS[ax.c]} ${esc(ax.name)}, ${km(ax.dist)}. Это данные ANWB + 0,25 €, не настоящая цена — проверьте на месте.</div></div>`;
       }
     } else {
       h += `<div class="card"><div class="empty">В радиусе ${S.r} км нет заправок с ценой.<br>Увеличьте радиус или выберите другое место.</div></div>`;
@@ -178,7 +178,7 @@
         <div class="p ${best ? tier(best.price) : 'none'}">${best ? fmt(best.price) : '—'}</div></div>
         ${refLine(c)}</div>`;
     }
-    h += `<p class="note">Цены: Франция и Германия — официальные данные; Нидерланды и Бельгия — ориентир по открытой карте ANWB (±0,10–0,25 €). ${S.data.ts ? 'Обновлено ' + new Date(S.data.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''}</p>`;
+    h += `<p class="note">Цены: Франция и Германия — официальные данные; Нидерланды и Бельгия — индикативные цены: данные карты ANWB + 0,25 € (ANWB искажает цены для сторонних запросов). ${S.data.ts ? 'Обновлено ' + new Date(S.data.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''}</p>`;
     el.innerHTML = h;
     bindStations(el);
   }
@@ -247,14 +247,16 @@
 
   function openStation(s) {
     const l = navLinks(s);
-    const exactUrl = s.c === 'NL' ? 'https://www.anwb.nl/auto/brandstof' : s.c === 'BE' ? 'https://carbu.com/belgie/' : s.c === 'DE' ? 'https://www.clever-tanken.de/' : 'https://www.prix-carburants.gouv.fr/';
+    const exactUrl = s.c === 'NL' ? 'https://www.anwb.nl/auto/brandstof' : s.c === 'BE' ? 'https://www.carbu.com/belgique/' : s.c === 'DE' ? 'https://www.clever-tanken.de/' : 'https://www.prix-carburants.gouv.fr/';
+    const gm = `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
+    const extra = s.c === 'BE' ? ` · <a href="https://petromap.eu/country/be" target="_blank" rel="noopener">Petromap</a> · <a href="https://fuelradar.be/" target="_blank" rel="noopener">FuelRadar</a>` : '';
     $('#sheet').innerHTML = `
       <h3>${FLAGS[s.c] || ''} ${esc(s.name)}</h3>
       <div class="note">${esc(s.addr)}${s.dist != null ? ' · ' + km(s.dist) : ''}</div>
       <div class="big">${fmt(s.price)} <small style="font-size:16px">€/л</small></div>
-      <div>${s.price != null ? FUEL[s.fuel] + ' · ' : ''}${s.exact ? '<span class="badge ex">официальная цена</span>' : s.price != null ? '<span class="badge ax">≈ ориентир ANWB ±0,10–0,25 €</span>' : '<span class="badge ax">цены нет</span>'}
+      <div>${s.price != null ? FUEL[s.fuel] + ' · ' : ''}${s.exact ? '<span class="badge ex">официальная цена</span>' : s.price != null ? `<span class="badge ax">≈ индикативная цена: ANWB ${fmt(s.priceRaw)} + 0,25 €</span>` : '<span class="badge ax">цены нет</span>'}
         ${s.upd ? ' · ' + ago(s.upd) : ''}${s.open === false ? ' <span class="badge cl">сейчас закрыто</span>' : ''}</div>
-      <div class="note" style="margin-top:6px">Источник: ${esc(SRC[s.src] || s.src)}${!s.exact ? ` · <a href="${exactUrl}" target="_blank" rel="noopener">проверить цену</a>` : ''}</div>
+      <div class="note" style="margin-top:6px">Источник: ${esc(SRC[s.src] || s.src)}${!s.exact ? ` · проверить цену: <a href="${exactUrl}" target="_blank" rel="noopener">сайт</a>${extra} · <a href="${gm}" target="_blank" rel="noopener">Google Maps</a>` : ''}</div>
       <div class="navs">
         <a class="btn waze" href="${l.waze}">🚙 Ехать через Waze</a>
         <a class="btn gmaps" href="${l.google}">🧭 Ехать через Google Maps</a>
@@ -295,7 +297,7 @@
       m.on('click', () => openStation(s));
       m.addTo(layer);
     }
-    $('#legend').innerHTML = '<span class="good">● дёшево</span><span class="mid">● средне</span><span class="bad">● дорого</span><span>пунктир — ≈ ориентир</span>';
+    $('#legend').innerHTML = '<span class="good">● дёшево</span><span class="mid">● средне</span><span class="bad">● дорого</span><span>пунктир — ≈ индикативная цена</span>';
   }
 
   // ---------- «Ещё» ----------
@@ -316,7 +318,7 @@
       <div class="card"><h3 style="margin-top:0">О данных</h3>
         <p class="note">🇫🇷 Франция — <a href="https://www.prix-carburants.gouv.fr/" target="_blank" rel="noopener">prix-carburants.gouv.fr</a>, Licence Ouverte 2.0, обновление каждые 10 мин.</p>
         <p class="note">🇩🇪 Германия — <a href="https://creativecommons.tankerkoenig.de/" target="_blank" rel="noopener">Tankerkönig</a> / MTS-K Bundeskartellamt, CC BY 4.0, в реальном времени, радиус до 25 км.</p>
-        <p class="note">🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Показываем ориентир с карты ANWB (±0,10–0,25 €), а также официальные данные: средняя цена CBS (NL) и максимальная цена FOD Economie (BE).</p>
+        <p class="note">🇳🇱🇧🇪 Нидерланды и Бельгия — открытых цен по заправкам нет. Показываем индикативные цены: данные карты ANWB + 0,25 € (в Бельгии не выше официального максимума). Также официальные данные: средняя цена CBS (NL) и максимальная цена FOD Economie (BE).</p>
         <p class="note">Карта и поиск мест — © OpenStreetMap.</p></div>
     </div>`;
     const sel = $('#navSel');

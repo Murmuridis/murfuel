@@ -1,6 +1,6 @@
 // GET /api/stations?lat=51.6&lng=5.5&r=15&fuel=95|e10|e5
 // Заправки в радиусе по всем четырём странам, дешёвые сверху.
-import { anwbNear, boxHits, cached, dist, franceNear, germanyNear, json, osmNear } from '../_lib/sources.js';
+import { anwbNear, beReference, boxHits, cached, dist, franceNear, germanyNear, json, osmNear } from '../_lib/sources.js';
 
 const COUNTRIES = ['NL', 'BE', 'DE', 'FR'];
 
@@ -54,6 +54,19 @@ export async function collect(ctx, lat, lng, r, fuel) {
   let all = [...fr, ...anwb.filter((s) => s.c === 'NL' || s.c === 'BE' || (s.c === 'DE' && !de)), ...(de || [])];
   // OSM — только для NL/BE, если ANWB недоступен
   all.push(...osm.filter((s) => s.c === 'NL' || s.c === 'BE'));
+
+  // В Бельгии цена по закону не может быть выше официального максимума — ограничиваем индикативную цену им.
+  if (all.some((s) => s && s.c === 'BE' && !s.exact && s.price !== null)) {
+    try {
+      const refs = {};
+      for (const f of ['e10', 'e5']) refs[f] = (await cached(ctx, `ref:be:${f}`, 3 * 3600, () => beReference(f))).price;
+      for (const s of all) {
+        if (s && s.c === 'BE' && !s.exact && s.price !== null && refs[s.fuel] && s.price > refs[s.fuel]) s.price = refs[s.fuel];
+      }
+    } catch (e) {
+      sources['fod-max'] = { ok: false, error: String(e.message || e) };
+    }
+  }
 
   const out = [];
   const seen = new Set();
