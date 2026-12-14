@@ -252,7 +252,7 @@
 
   function openStation(s) {
     const l = navLinks(s);
-    const exactUrl = s.c === 'NL' ? 'https://www.anwb.nl/auto/brandstof' : s.c === 'BE' ? 'https://www.carbu.com/belgique/' : s.c === 'DE' ? 'https://www.clever-tanken.de/' : 'https://www.prix-carburants.gouv.fr/';
+    const exactUrl = s.c === 'NL' || s.c === 'BE' ? `https://www.anwb.nl/verkeer/routeplanner?types=FUEL_STATION&latitude=${s.lat}&longitude=${s.lng}&zoom=16&expoints=rp_map` : s.c === 'NL' ? 'https://www.anwb.nl/auto/brandstof' : s.c === 'BE' ? 'https://www.carbu.com/belgique/' : s.c === 'DE' ? 'https://www.clever-tanken.de/' : 'https://www.prix-carburants.gouv.fr/';
     const gm = `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
     const extra = s.c === 'BE' ? ` · <a href="https://petromap.eu/country/be" target="_blank" rel="noopener">Petromap</a> · <a href="https://fuelradar.be/" target="_blank" rel="noopener">FuelRadar</a>` : '';
     $('#sheet').innerHTML = `
@@ -261,7 +261,7 @@
       <div class="big">${fmt(s.price)} <small style="font-size:16px">€/л</small></div>
       <div>${s.price != null ? FUEL[s.fuel] + ' · ' : ''}${s.exact ? '<span class="badge ex">официальная цена</span>' : s.price != null ? `<span class="badge ax">≈ индикативная цена: ANWB ${fmt(s.priceRaw)} + 0,25 €</span>` : '<span class="badge ax">цены нет</span>'}
         ${s.upd ? ' · ' + ago(s.upd) : ''}${s.open === false ? ' <span class="badge cl">сейчас закрыто</span>' : ''}</div>
-      <div class="note" style="margin-top:6px">Источник: ${esc(SRC[s.src] || s.src)}${!s.exact ? ` · проверить цену: <a href="${exactUrl}" target="_blank" rel="noopener">сайт</a>${extra} · <a href="${gm}" target="_blank" rel="noopener">Google Maps</a>` : ''}</div>
+      <div class="note" style="margin-top:6px">Источник: ${esc(SRC[s.src] || s.src)}${!s.exact ? ` · проверить цену: <a href="${exactUrl}" target="_blank" rel="noopener">${s.c === 'NL' || s.c === 'BE' ? 'карта ANWB' : 'сайт'}</a>${extra} · <a href="${gm}" target="_blank" rel="noopener">Google Maps</a>` : ''}</div>
       <div class="navs">
         <a class="btn waze" href="${l.waze}">🚙 Ехать через Waze</a>
         <a class="btn gmaps" href="${l.google}">🧭 Ехать через Google Maps</a>
