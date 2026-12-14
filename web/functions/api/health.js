@@ -10,9 +10,14 @@ const POINTS = {
   'FR Lille': [50.629, 3.057],
 };
 
+// Лимит Cloudflare — 50 внешних запросов на один вызов, поэтому проверка разбита:
+//   /api/health            — станции по четырём странам
+//   /api/health?part=refs  — справочные цены (CBS, FOD, prix-carburants) и образец ANWB
 export async function onRequestGet(ctx) {
-  const out = { ts: new Date().toISOString(), hasKey: !!(ctx.env && ctx.env.TANKERKOENIG_KEY), points: {} };
-  for (const [name, [lat, lng]] of Object.entries(POINTS)) {
+  const part = new URL(ctx.request.url).searchParams.get('part') || 'points';
+  const out = { ts: new Date().toISOString(), part, hasKey: !!(ctx.env && ctx.env.TANKERKOENIG_KEY) };
+  if (part === 'points') out.points = {};
+  for (const [name, [lat, lng]] of part === 'points' ? Object.entries(POINTS) : []) {
     const r = await collect({ ...ctx, waitUntil: null }, lat, lng, 5, '95');
     const priced = r.stations.filter((s) => s.price !== null);
     out.points[name] = {
@@ -23,6 +28,7 @@ export async function onRequestGet(ctx) {
       cheapest: priced.slice(0, 2).map((s) => `${s.c} ${s.name} ${s.price} ${s.fuel}${s.exact ? '' : ' ≈'}`),
     };
   }
+  if (part !== 'refs') return reply(out);
   out.refs = await refs(ctx, '95');
   // образец сырого ответа ANWB — чтобы видеть названия полей
   try {
@@ -34,5 +40,9 @@ export async function onRequestGet(ctx) {
   } catch (e) {
     out.anwbSample = 'ошибка: ' + e.message;
   }
+  return reply(out);
+}
+
+function reply(out) {
   return new Response(JSON.stringify(out, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
