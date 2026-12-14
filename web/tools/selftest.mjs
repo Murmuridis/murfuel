@@ -12,6 +12,7 @@ globalThis.fetch = async (url, init) => {
     { id: 'a1', title: 'Shell Veghel', coordinates: { latitude: 51.62, longitude: 5.55 }, address: { streetAddress: 'Weg 1', city: 'Veghel', countryCode: 'NLD' }, prices: [{ fuelType: 'EURO95', value: 1.959 }, { fuelType: 'DIESEL', value: 1.7 }] },
     { id: 'a2', title: 'Q8', coordinates: { latitude: 51.22, longitude: 4.40 }, address: { city: 'Antwerpen' }, prices: [{ fuelType: 'EURO95', value: 1.79 }] },
     { id: 'a3', title: 'Jet DE', coordinates: { latitude: 50.776, longitude: 6.09 }, address: { city: 'Aachen' }, prices: [{ fuelType: 'EURO95', value: 1.70 }] } ] });
+  if (url.includes('81567NED')) return J({ value: [{ Motorbrandstof: 'A047220', Perioden: '2026MM10', GemiddeldePompprijs_1: 1.9, PompprijsSnelwegBemandStation_2: 2.0, PompprijsNietSnelwegBemandStation_3: 1.92, PompprijsNietSnelwegOnbemandStation_4: 1.85 }, { Motorbrandstof: 'A047220', Perioden: '2026MM11', GemiddeldePompprijs_1: 1.95, PompprijsSnelwegBemandStation_2: 2.05, PompprijsNietSnelwegBemandStation_3: 1.96, PompprijsNietSnelwegOnbemandStation_4: 1.89 }, { Motorbrandstof: 'A047221', Perioden: '2026MM12', GemiddeldePompprijs_1: 9 }] });
   if (url.includes('cbs.nl')) return J({ value: [{ Perioden: '20261201', BenzineEuro95_1: 1.989 }, { Perioden: '20261208', BenzineEuro95_1: 1.975 }, { Perioden: '20261209', BenzineEuro95_1: null }] });
   if (url.includes('bestat')) return J({ facts: [{ Day: '12DEC26', 'Product group': 'Gasoline', Product: 'Euro Super 95 E10 (€/L)', 'Price excl. VAT': 1.5, 'Price difference excl. VAT': 0.01, 'Price incl. VAT': 1.851 }, { Day: '13DEC26', Product: 'Euro Super 95 E10 (€/L)', 'Price incl. VAT': 1.842 }, { Day: '13DEC26', Product: 'Euro Super 95 E5 (€/L)', 'Price incl. VAT': 1.902 }] });
   return new Response('nope', { status: 500 });
@@ -50,4 +51,7 @@ assert.ok(v && !v.exact && v.priceRaw === 1.959 && v.price === 2.209, 'ANWB: +0,
 const be = await (await st.onRequestGet(ctx('lat=51.22&lng=4.40&r=5'))).json();
 const q8 = be.stations.find((x) => x.id === 'ANa2');
 assert.ok(q8 && q8.price <= 1.851 + 1e-9, 'BE: не выше официального максимума');
+const rr = await (await rf.onRequestGet(ctx('fuel=95'))).json();
+assert.equal(rr.NL.types.month, '2026-11');
+assert.equal(rr.NL.types.unmanned, 1.89);
 console.log('selftest: OK');

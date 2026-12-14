@@ -321,6 +321,7 @@ export async function nlReference() {
     [`${base}?$format=json&$filter=substringof('${yr}',Perioden)&$select=Perioden,BenzineEuro95_1`, BROWSER],
     [`${base}?$filter=substringof('${yr}',Perioden)`, { 'User-Agent': BROWSER['User-Agent'] }],
     [`${base}?$format=json&$filter=Perioden ge '${yr}0101'`.replace(/ /g, '%20'), BROWSER],
+    [base, { 'User-Agent': BROWSER['User-Agent'] }],
   ];
   let lastErr = null;
   const fetchYear = async (yr) => {
@@ -339,6 +340,7 @@ export async function nlReference() {
   if (!rows) throw new Error('CBS: ' + (lastErr ? lastErr.message : 'нет ответа'));
   let best = null;
   for (const r of rows) {
+    if (!String(r.Perioden || '').startsWith(String(y)) && !String(r.Perioden || '').startsWith(String(y - 1))) continue;
     const p = num(r.BenzineEuro95_1);
     const d = String(r.Perioden || '').replace(/\D/g, '');
     if (p === null || d.length < 8) continue;
@@ -351,6 +353,36 @@ export async function nlReference() {
     kind: 'avg',
     label: 'Средняя цена Euro95 по стране (CBS)',
     url: 'https://opendata.cbs.nl/statline/#/CBS/nl/dataset/80416ned/table',
+  };
+}
+
+// NL: CBS 81567NED — средняя цена Euro95 за месяц по типу станции (автобан / обычная с персоналом / автомат).
+export async function nlByType() {
+  const base = 'https://opendata.cbs.nl/ODataApi/OData/81567NED/TypedDataSet';
+  const h = { 'User-Agent': 'Mozilla/5.0 (compatible; MurFuel/1.0)' };
+  let j;
+  try {
+    j = await getJson(base, { headers: h });
+  } catch (e) {
+    j = await getJson(base + '?$format=json', { headers: { ...h, Accept: 'application/json' } });
+  }
+  let best = null;
+  for (const r of j.value || []) {
+    if (r.Motorbrandstof !== 'A047220') continue; // Benzine Euro95
+    const m = String(r.Perioden || '').match(/^(\d{4})MM(\d{2})$/);
+    if (!m) continue;
+    const d = m[1] + m[2];
+    if (!best || d > best.d) best = { d, r };
+  }
+  if (!best) throw new Error('CBS 81567: нет данных');
+  const r = best.r;
+  return {
+    month: `${best.d.slice(0, 4)}-${best.d.slice(4, 6)}`,
+    avg: num(r.GemiddeldePompprijs_1),
+    highway: num(r.PompprijsSnelwegBemandStation_2),
+    manned: num(r.PompprijsNietSnelwegBemandStation_3),
+    unmanned: num(r.PompprijsNietSnelwegOnbemandStation_4),
+    url: 'https://opendata.cbs.nl/statline/#/CBS/nl/dataset/81567NED/table',
   };
 }
 

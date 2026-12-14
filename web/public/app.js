@@ -185,7 +185,12 @@
 
   function refLine(c) {
     const R = S.refs && S.refs[c];
-    if (!R || R.error) return '';
+    if (!R || (R.error && !R.types)) return '';
+    if (c === 'NL' && R.types && R.types.unmanned) {
+      const T = R.types;
+      const mo = T.month ? ' ' + T.month.slice(5, 7) + '.' + T.month.slice(0, 4) : '';
+      return `<div class="ref"><span>Средняя за месяц${mo} (CBS): автомат ${fmt(T.unmanned)} · обычная ${fmt(T.manned)} · автобан ${fmt(T.highway)}</span></div>` + (R.price ? `<div class="ref"><span>Средняя по стране (CBS${R.date ? ', ' + R.date.slice(8, 10) + '.' + R.date.slice(5, 7) : ''})</span><b>${fmt(R.price)}</b></div>` : '');
+    }
     if (c === 'NL' && R.price) return `<div class="ref"><span>Средняя по стране (CBS${R.date ? ', ' + R.date.slice(8, 10) + '.' + R.date.slice(5, 7) : ''})</span><b>${fmt(R.price)}</b></div>`;
     if (c === 'BE' && R.price) return `<div class="ref"><span>Максимальная цена по закону${R.date ? ' (' + R.date.slice(8, 10) + '.' + R.date.slice(5, 7) + ')' : ''}</span><b>${fmt(R.price)}</b></div>`;
     if (c === 'FR' && R.cheapest && R.cheapest[0]) {
