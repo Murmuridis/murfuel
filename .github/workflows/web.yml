@@ -1,0 +1,79 @@
+name: Веб-версия (Cloudflare Pages)
+
+# Сайт MurFuel: web/ → проект Cloudflare Pages «murfuel» (murfuel.pages.dev).
+# Секреты репозитория: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, TANKERKOENIG_KEY (ключ Германии).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: murfuel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверить секреты
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TANKERKOENIG_KEY: ${{ secrets.TANKERKOENIG_KEY }}
+        run: |
+          miss=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || miss="$miss CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || miss="$miss CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$miss" ]; then
+            echo "::error title=Нет секретов::Добавьте в Settings → Secrets and variables → Actions:$miss"
+            exit 1
+          fi
+          [ -n "$TANKERKOENIG_KEY" ] || echo "::warning title=Нет ключа Германии::Без TANKERKOENIG_KEY цены Германии будут только ориентировочные (ANWB). Ключ: onboarding.tankerkoenig.de"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Проверить логику на моках
+        working-directory: web
+        run: node tools/selftest.mjs
+
+      - name: Опубликовать на Cloudflare Pages
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TANKERKOENIG_KEY: ${{ secrets.TANKERKOENIG_KEY }}
+        run: |
+          npm i -g --silent wrangler@4
+          wrangler pages project list 2>/dev/null | grep -qw "$PROJECT" \
+            || wrangler pages project create "$PROJECT" --production-branch main
+          if [ -n "$TANKERKOENIG_KEY" ]; then
+            printf '%s' "$TANKERKOENIG_KEY" | wrangler pages secret put TANKERKOENIG_KEY --project-name "$PROJECT"
+          fi
+          wrangler pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee deploy.log
+
+      - name: Проверить живые источники (отчёт)
+        run: |
+          sleep 15
+          curl -s -m 90 "https://${PROJECT}.pages.dev/api/health" -o health.json || true
+          {
+            echo "### MurFuel — проверка источников"
+            echo
+            echo '```json'
+            head -c 6000 health.json 2>/dev/null || echo "нет ответа"
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

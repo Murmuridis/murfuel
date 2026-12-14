@@ -1,0 +1,47 @@
+const store = new Map();
+globalThis.caches = { default: { match: async (r) => store.get(r.url) ? new Response(store.get(r.url)) : undefined, put: async (r, res) => store.set(r.url, await res.text()) } };
+const calls = [];
+globalThis.fetch = async (url, init) => {
+  url = String(url); calls.push(url.slice(0, 120));
+  const J = (o) => new Response(JSON.stringify(o));
+  if (url.includes('economie.gouv')) return J({ results: [
+    { id: 59000001, adresse: '1 RUE X', ville: 'LILLE', cp: '59000', geom: { lon: 3.06, lat: 50.63 }, e10_prix: 1.759, e10_maj: '2026-12-13T08:00:00+00:00', sp95_prix: 1.829 },
+    { id: 59000002, adresse: '2 RUE Y', ville: 'LILLE', cp: '59000', geom: { lon: 3.07, lat: 50.64 }, e10_prix: null, sp95_prix: 1.699, sp95_maj: '2026-12-13T08:00:00+00:00' } ] });
+  if (url.includes('tankerkoenig')) return J({ ok: true, stations: [{ id: 'u1', name: 'ARAL', brand: 'ARAL', street: 'Str', houseNumber: '1', postCode: 52062, place: 'Aachen', lat: 50.77, lng: 6.08, e5: 1.799, e10: 1.739, isOpen: true }] });
+  if (url.includes('anwb')) return J({ value: [
+    { id: 'a1', title: 'Shell Veghel', coordinates: { latitude: 51.62, longitude: 5.55 }, address: { streetAddress: 'Weg 1', city: 'Veghel', countryCode: 'NLD' }, prices: [{ fuelType: 'EURO95', value: 1.959 }, { fuelType: 'DIESEL', value: 1.7 }] },
+    { id: 'a2', title: 'Q8', coordinates: { latitude: 51.22, longitude: 4.40 }, address: { city: 'Antwerpen' }, prices: [{ fuelType: 'EURO95', value: 1.79 }] },
+    { id: 'a3', title: 'Jet DE', coordinates: { latitude: 50.776, longitude: 6.09 }, address: { city: 'Aachen' }, prices: [{ fuelType: 'EURO95', value: 1.70 }] } ] });
+  if (url.includes('cbs.nl')) return J({ value: [{ Perioden: '20261201', BenzineEuro95_1: 1.989 }, { Perioden: '20261208', BenzineEuro95_1: 1.975 }, { Perioden: '20261209', BenzineEuro95_1: null }] });
+  if (url.includes('bestat')) return J({ facts: [{ Day: '12DEC26', 'Product group': 'Gasoline', Product: 'Euro Super 95 E10 (€/L)', 'Price excl. VAT': 1.5, 'Price difference excl. VAT': 0.01, 'Price incl. VAT': 1.851 }, { Day: '13DEC26', Product: 'Euro Super 95 E10 (€/L)', 'Price incl. VAT': 1.842 }, { Day: '13DEC26', Product: 'Euro Super 95 E5 (€/L)', 'Price incl. VAT': 1.902 }] });
+  return new Response('nope', { status: 500 });
+};
+const st = await import('../functions/api/stations.js');
+const rf = await import('../functions/api/refs.js');
+const h = await import('../functions/api/health.js');
+const S = await import('../functions/_lib/sources.js');
+const ctx = (q, env = {}) => ({ request: new Request('https://x/api?' + q), env, waitUntil: () => {} });
+let r = await (await st.onRequestGet(ctx('lat=51.0&lng=4.5&r=50&fuel=95', { TANKERKOENIG_KEY: 'k' }))).json();
+console.log(r.countries, r.sources, r.stations.map(s => [s.c, s.name, s.price, s.fuel, s.exact, s.dist]));
+r = await (await st.onRequestGet(ctx('lat=50.776&lng=6.084&r=10'))).json();
+console.log('noKey', r.sources, r.stations.map(s => [s.c, s.name, s.price, s.src]));
+console.log(JSON.stringify(await (await rf.onRequestGet(ctx('fuel=95'))).json()).slice(0, 600));
+console.log('e5 BE', S.parseBestat({ facts: [{ Day: '13DEC26', Product: 'Euro Super 95 E5 (€/L)', 'Price incl. VAT': 1.902 }] }, 'e5'));
+console.log(['NL Veghel',51.616,5.549],[S.guessCountry(51.616,5.549), S.guessCountry(51.22,4.40), S.guessCountry(50.776,6.09), S.guessCountry(50.63,3.06), S.guessCountry(51.44,4.93)]);
+const hh = await (await h.onRequestGet(ctx('', { TANKERKOENIG_KEY: 'k' }))).json();
+console.log(JSON.stringify(hh.points['DE Aachen']), hh.anwbSample.slice(0,80));
+
+// ---- проверки: при ошибке сборка падает ----
+import assert from 'node:assert/strict';
+const a = await (await st.onRequestGet(ctx('lat=50.776&lng=6.084&r=10', { TANKERKOENIG_KEY: 'k' }))).json();
+assert.ok(a.stations.some((s) => s.c === 'DE' && s.exact && s.price === 1.739), 'DE: цена Tankerkönig');
+const b = await (await st.onRequestGet(ctx('lat=50.629&lng=3.057&r=10'))).json();
+assert.ok(b.stations.some((s) => s.c === 'FR' && s.exact), 'FR: станции');
+assert.equal(S.guessCountry(51.616, 5.549), 'NL');
+assert.equal(S.guessCountry(51.22, 4.40), 'BE');
+assert.equal(S.parseBestat({ facts: [{ Day: '13DEC26', Product: 'Euro Super 95 E5 (€/L)', 'Price incl. VAT': 1.902 }] }, 'e5').p, 1.902);
+assert.equal(S.pick(1.8, 1.9, '95').fuel, 'e10');
+assert.equal(S.pick(null, 1.9, '95').fuel, 'e5');
+assert.equal(S.pick(1.8, 1.9, 'e5').price, 1.9);
+assert.equal(S.pick(0, 9, '95').price, null);
+console.log('selftest: OK');

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MurFuel — бензин 95 дешевле</title>
+<meta name="theme-color" content="#0f3d2e">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="/icon.svg" alt="" width="30" height="30"><b>MurFuel</b><span class="sub">бензин 95</span></div>
+  <button class="place" id="placeBtn" aria-label="Выбрать место"><span id="placeName">Определяю место…</span> ▾</button>
+</header>
+
+<div class="controls">
+  <div class="seg" id="fuelSeg" role="tablist" aria-label="Топливо">
+    <button data-v="95" class="on">95 любой</button><button data-v="e10">95 E10</button><button data-v="e5">95 E5</button>
+  </div>
+  <div class="chips" id="radiusChips" aria-label="Радиус">
+    <button data-v="5">5 км</button><button data-v="10" class="on">10 км</button><button data-v="15">15 км</button><button data-v="25">25 км</button><button data-v="50">50 км</button>
+  </div>
+</div>
+
+<main>
+  <section id="tab-best" class="tab on"></section>
+  <section id="tab-near" class="tab">
+    <div class="sortbar"><span id="nearCount"></span>
+      <div class="seg small" id="sortSeg"><button data-v="price" class="on">дешевле</button><button data-v="dist">ближе</button></div>
+    </div>
+    <div id="nearList" class="list"></div>
+  </section>
+  <section id="tab-map" class="tab"><div id="map"></div><div class="legend" id="legend"></div></section>
+  <section id="tab-more" class="tab"></section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-t="best" class="on"><span>🏆</span>Лучшая цена</button>
+  <button data-t="near"><span>⛽</span>Рядом</button>
+  <button data-t="map"><span>🗺️</span>Карта</button>
+  <button data-t="more"><span>⚙️</span>Ещё</button>
+</nav>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+
+<div class="sheet" id="placeSheet" role="dialog" aria-modal="true">
+  <h3>Где искать</h3>
+  <button class="btn wide" id="useGps">📍 Моё местоположение</button>
+  <input id="placeInput" type="search" placeholder="Город или адрес: Veghel, Reims, Aachen…" autocomplete="off">
+  <div id="placeResults" class="list"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
