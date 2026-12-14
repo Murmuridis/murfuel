@@ -68,6 +68,9 @@
     const a = q(0.33), b = q(0.66);
     return (p) => (p == null ? 'none' : p <= a ? 'good' : p <= b ? 'mid' : 'bad');
   }
+  // Для индикативных цен ANWB цвет берём из уровня ANWB (1 дёшево … 3 дорого), как на их карте.
+  const TIERCLS = { 1: 'good', 2: 'mid', 3: 'bad' };
+  const stCls = (tier, s) => (!s.exact && s.price != null && TIERCLS[s.tier] ? TIERCLS[s.tier] : tier(s.price));
 
   // ---------- навигация ----------
   function navLinks(s) {
@@ -175,7 +178,7 @@
       h += `<div class="card"><div class="ctry" ${best ? `data-id="${esc(best.id)}" style="cursor:pointer"` : ''}>
         <div class="flag">${FLAGS[c]}</div>
         <div><h4>${NAMES[c]}</h4><div class="s">${sub}</div></div>
-        <div class="p ${best ? tier(best.price) : 'none'}">${best ? fmt(best.price) : '—'}</div></div>
+        <div class="p ${best ? stCls(tier, best) : 'none'}">${best ? fmt(best.price) : '—'}</div></div>
         ${refLine(c)}</div>`;
     }
     h += `<p class="note">Цены: Франция и Германия — официальные данные; Нидерланды и Бельгия — индикативные цены: данные карты ANWB с поправкой на искажение (калибровка по сверке с картой ANWB и Google Maps). ${S.data.ts ? 'Обновлено ' + new Date(S.data.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''}</p>`;
@@ -212,7 +215,7 @@
     if (!list.length) { el.innerHTML = `<div class="empty">Ничего не найдено в радиусе ${S.r} км.</div>`; return; }
     el.innerHTML = list.slice(0, 200).map((s) => `
       <button class="row" data-id="${esc(s.id)}">
-        <div class="pr ${tier(s.price)}">${fmt(s.price)}</div>
+        <div class="pr ${stCls(tier, s)}">${fmt(s.price)}</div>
         <div style="min-width:0"><div class="nm">${esc(s.name)} ${s.exact ? '' : s.price != null ? '<span class="badge ax">≈</span>' : ''}${s.open === false ? ' <span class="badge cl">закрыто</span>' : ''}</div>
           <div class="ad">${esc(s.addr)}${s.price != null ? ' · ' + FUEL[s.fuel] : ''}${s.upd ? ' · ' + ago(s.upd) : ''}</div></div>
         <div class="ds"><div class="f">${FLAGS[s.c] || ''}</div>${km(s.dist)}</div>
@@ -296,7 +299,7 @@
     // дешёвые рисуем последними — они сверху
     const list = S.data.stations.slice().reverse();
     for (const s of list) {
-      const cls = tier(s.price) + (s.exact ? '' : ' ax');
+      const cls = stCls(tier, s) + (s.exact ? '' : ' ax');
       const label = s.price != null ? fmt(s.price).slice(0, 4) : '⛽';
       const m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: `<div class="pin ${cls}">${label}</div>`, iconSize: [0, 0] }) });
       m.on('click', () => openStation(s));

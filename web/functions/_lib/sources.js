@@ -278,13 +278,21 @@ export function parseAnwb(j, fuel) {
     const lng = num(first(co.longitude, co.lng, co.lon, Array.isArray(co.coordinates) ? co.coordinates[0] : null, s.longitude, s.lng, s.lon));
     if (lat === null || lng === null) continue;
     const ad = s.address || {};
-    let e10 = null, e5 = null;
+    let e10 = null, e5 = null, t10 = null, t5 = null;
     for (const p of s.prices || s.fuelPrices || []) {
       const f = anwbFuel(first(p.fuelType, p.type, p.name));
       const v = num(first(p.value, p.price, p.amount));
       if (!f || !sanePrice(v)) continue;
-      if (f === 'e10') e10 = e10 === null ? v : Math.min(e10, v);
-      else e5 = e5 === null ? v : Math.min(e5, v);
+      const tv = p.priceTier && num(p.priceTier.value);
+      const tm = p.priceTier && num(p.priceTier.max);
+      const tier = tv && tm && tv >= 1 && tv <= tm ? Math.min(3, Math.max(1, Math.round(((tv - 1) / Math.max(1, tm - 1)) * 2) + 1)) : null;
+      if (f === 'e10') {
+        if (e10 === null || v < e10) t10 = tier;
+        e10 = e10 === null ? v : Math.min(e10, v);
+      } else {
+        if (e5 === null || v < e5) t5 = tier;
+        e5 = e5 === null ? v : Math.min(e5, v);
+      }
     }
     const p = pick(e10, e5, fuel);
     const country = normCountry(first(ad.countryCode, ad.country, ad.countryIso, s.countryCode, s.country)) || guessCountry(lat, lng);
@@ -299,6 +307,7 @@ export function parseAnwb(j, fuel) {
       lat, lng,
       price: p.price === null ? null : Math.round((p.price + anwbMarkup(country)) * 1000) / 1000,
       priceRaw: p.price,
+      tier: p.price === null ? null : p.fuel === 'e10' ? t10 : t5,
       markup: anwbMarkup(country),
       fuel: p.fuel,
       exact: false,

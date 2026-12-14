@@ -9,7 +9,7 @@ globalThis.fetch = async (url, init) => {
     { id: 59000002, adresse: '2 RUE Y', ville: 'LILLE', cp: '59000', geom: { lon: 3.07, lat: 50.64 }, e10_prix: null, sp95_prix: 1.699, sp95_maj: '2026-12-13T08:00:00+00:00' } ] });
   if (url.includes('tankerkoenig')) return J({ ok: true, stations: [{ id: 'u1', name: 'ARAL', brand: 'ARAL', street: 'Str', houseNumber: '1', postCode: 52062, place: 'Aachen', lat: 50.77, lng: 6.08, e5: 1.799, e10: 1.739, isOpen: true }] });
   if (url.includes('anwb')) return J({ value: [
-    { id: 'a1', title: 'Shell Veghel', coordinates: { latitude: 51.62, longitude: 5.55 }, address: { streetAddress: 'Weg 1', city: 'Veghel', countryCode: 'NLD' }, prices: [{ fuelType: 'EURO95', value: 1.959 }, { fuelType: 'DIESEL', value: 1.7 }] },
+    { id: 'a1', title: 'Shell Veghel', coordinates: { latitude: 51.62, longitude: 5.55 }, address: { streetAddress: 'Weg 1', city: 'Veghel', countryCode: 'NLD' }, prices: [{ fuelType: 'EURO95', value: 1.959, priceTier: { max: 3, value: 1 } }, { fuelType: 'DIESEL', value: 1.7 }] },
     { id: 'a2', title: 'Q8', coordinates: { latitude: 51.22, longitude: 4.40 }, address: { city: 'Antwerpen' }, prices: [{ fuelType: 'EURO95', value: 1.79 }] },
     { id: 'a3', title: 'Jet DE', coordinates: { latitude: 50.776, longitude: 6.09 }, address: { city: 'Aachen' }, prices: [{ fuelType: 'EURO95', value: 1.70 }] } ] });
   if (url.includes('81567NED')) return J({ value: [{ Motorbrandstof: 'A047220', Perioden: '2026MM10', GemiddeldePompprijs_1: 1.9, PompprijsSnelwegBemandStation_2: 2.0, PompprijsNietSnelwegBemandStation_3: 1.92, PompprijsNietSnelwegOnbemandStation_4: 1.85 }, { Motorbrandstof: 'A047220', Perioden: '2026MM11', GemiddeldePompprijs_1: 1.95, PompprijsSnelwegBemandStation_2: 2.05, PompprijsNietSnelwegBemandStation_3: 1.96, PompprijsNietSnelwegOnbemandStation_4: 1.89 }, { Motorbrandstof: 'A047221', Perioden: '2026MM12', GemiddeldePompprijs_1: 9 }] });
@@ -49,6 +49,7 @@ assert.equal(S.pick(1.8, 1.9, 'e5').price, 1.9);
 assert.equal(S.pick(0, 9, '95').price, null);
 const nl = await (await st.onRequestGet(ctx('lat=51.616&lng=5.549&r=5'))).json();
 const v = nl.stations.find((x) => x.id === 'ANa1');
+assert.equal(v.tier, 1, 'уровень ANWB');
 assert.ok(v && !v.exact && v.priceRaw === 1.959 && v.price === 2.109 && v.markup === 0.15, 'ANWB: +0,15 € (NL) и пометка');
 const be = await (await st.onRequestGet(ctx('lat=51.22&lng=4.40&r=5'))).json();
 const q8 = be.stations.find((x) => x.id === 'ANa2');
