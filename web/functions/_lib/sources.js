@@ -309,8 +309,8 @@ export async function osmNear(lat, lng, rKm) {
 export async function nlReference() {
   const y = new Date().getUTCFullYear();
   const fetchYear = async (yr) => {
-    const u = `https://opendata.cbs.nl/ODataApi/odata/80416ned/TypedDataSet?$filter=substringof('${yr}',Perioden)&$select=Perioden,BenzineEuro95_1`;
-    const j = await getJson(u);
+    const u = `https://opendata.cbs.nl/ODataApi/odata/80416ned/TypedDataSet?$format=json&$filter=substringof('${yr}',Perioden)&$select=Perioden,BenzineEuro95_1`;
+    const j = await getJson(u, { headers: { Accept: '*/*' } });
     return j.value || [];
   };
   let rows = await fetchYear(y);
