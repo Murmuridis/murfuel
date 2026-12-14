@@ -12,7 +12,7 @@
     osm: 'OpenStreetMap',
   };
   const DEFAULT = { lat: 51.6167, lng: 5.5486, name: 'Veghel' };
-  const APK = 'https://github.com/Murmuridis/murfuel/releases/latest/download/murfuel.apk';
+  const APK = 'https://github.com/Murmuridis/murspeed/releases/tag/latest';
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem('mf_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -310,8 +310,8 @@
         <div class="opt"><span>Обновить цены</span><button class="btn" id="reload">⟳ Обновить</button></div>
       </div>
       <div class="card"><h3 style="margin-top:0">Приложение для Android</h3>
-        <p class="note">Тот же MurFuel, но с GPS, быстрым запуском и кнопкой навигации.</p>
-        <a class="btn wide" href="${APK}">⬇️ Скачать APK</a></div>
+        <p class="note">Раздел «Бензин» есть в приложении «Бродячие артисты» (камеры и скорость) — с GPS и навигацией.</p>
+        <a class="btn wide" href="${APK}">⬇️ Скачать приложение</a></div>
       <div class="card"><h3 style="margin-top:0">Источники сейчас</h3>${src}</div>
       <div class="card"><h3 style="margin-top:0">О данных</h3>
         <p class="note">🇫🇷 Франция — <a href="https://www.prix-carburants.gouv.fr/" target="_blank" rel="noopener">prix-carburants.gouv.fr</a>, Licence Ouverte 2.0, обновление каждые 10 мин.</p>
