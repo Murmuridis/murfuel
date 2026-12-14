@@ -20,7 +20,7 @@
   };
 
   const S = {
-    fuel: store.get('fuel', '95'),
+    fuel: 'e10', // показываем только 95 E10
     r: store.get('r', 10),
     sort: store.get('sort', 'price'),
     nav: store.get('nav', 'ask'),
@@ -278,34 +278,81 @@
   }
 
   // ---------- карта ----------
-  let map, layer, circle, meMarker;
+  let map, layer, circle, meMarker, mapKey = '', quiet = false, moveT, areaBusy = false, area = null;
+  const kmBetween = (a, b, c, d) => {
+    const R = 6371, rad = (x) => (x * Math.PI) / 180;
+    const h = Math.sin(rad(c - a) / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  };
   function renderMap() {
     if (!window.L) { $('#map').innerHTML = '<div class="empty">Карта не загрузилась</div>'; return; }
     if (!map) {
       map = L.map('map', { zoomControl: true, attributionControl: true });
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
       layer = L.layerGroup().addTo(map);
+      map.on('moveend', () => {
+        if (quiet) return;
+        clearTimeout(moveT);
+        moveT = setTimeout(loadArea, 700);
+      });
     }
     setTimeout(() => map.invalidateSize(), 50);
     if (!S.center) { map.setView([DEFAULT.lat, DEFAULT.lng], 11); return; }
+    const key = `${S.center.lat},${S.center.lng},${S.r}`;
+    if (key !== mapKey) {
+      // к новому месту едем только когда его выбрали сами (кнопка, поиск, радиус), а не при прокрутке
+      mapKey = key;
+      area = null;
+      S.mapData = null;
+      if (circle) circle.remove();
+      if (meMarker) meMarker.remove();
+      circle = L.circle([S.center.lat, S.center.lng], { radius: S.r * 1000, color: '#0f3d2e', weight: 1, fillOpacity: 0.04 }).addTo(map);
+      meMarker = L.marker([S.center.lat, S.center.lng], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(map);
+      quiet = true;
+      map.fitBounds(circle.getBounds(), { padding: [10, 10] });
+      setTimeout(() => { quiet = false; }, 400);
+    }
+    drawMarkers();
+  }
+
+  function drawMarkers() {
+    if (!layer) return;
     layer.clearLayers();
-    if (circle) circle.remove();
-    if (meMarker) meMarker.remove();
-    circle = L.circle([S.center.lat, S.center.lng], { radius: S.r * 1000, color: '#0f3d2e', weight: 1, fillOpacity: 0.04 }).addTo(map);
-    meMarker = L.marker([S.center.lat, S.center.lng], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(map);
-    map.fitBounds(circle.getBounds(), { padding: [10, 10] });
-    if (!S.data) return;
-    const tier = tiers(S.data.stations);
+    const all = (S.mapData || S.data || {}).stations || [];
+    const tier = tiers(all);
+    const cls0 = (s) => stCls(tier, s);
+    const counts = { good: 0, mid: 0, bad: 0 };
+    for (const s of all) { const c = s.price != null ? cls0(s) : null; if (c in counts) counts[c]++; }
+    const sel = S.mapTier;
     // дешёвые рисуем последними — они сверху
-    const list = S.data.stations.slice().reverse();
-    for (const s of list) {
-      const cls = stCls(tier, s) + (s.exact ? '' : ' ax');
+    for (const s of all.slice().reverse()) {
+      const c = cls0(s);
+      if (sel && c !== sel) continue;
       const label = s.price != null ? fmt(s.price).slice(0, 4) : '⛽';
-      const m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: `<div class="pin ${cls}">${label}</div>`, iconSize: [0, 0] }) });
+      const m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: `<div class="pin ${c + (s.exact ? '' : ' ax')}">${label}</div>`, iconSize: [0, 0] }) });
       m.on('click', () => openStation(s));
       m.addTo(layer);
     }
-    $('#legend').innerHTML = '<span class="good">● дёшево</span><span class="mid">● средне</span><span class="bad">● дорого</span><span>пунктир — ≈ индикативная цена</span>';
+    const lg = (k, t) => `<button class="lg ${k}${sel === k ? ' on' : ''}${sel && sel !== k ? ' dim' : ''}" data-k="${k}">● ${t} ${counts[k]}</button>`;
+    $('#legend').innerHTML = lg('good', 'дёшево') + lg('mid', 'средне') + lg('bad', 'дорого') + (areaBusy ? '<span>обновляю…</span>' : '');
+    $$('#legend .lg').forEach((b) => { b.onclick = () => { S.mapTier = S.mapTier === b.dataset.k ? null : b.dataset.k; drawMarkers(); }; });
+  }
+
+  // станции для области, на которую сдвинули карту
+  async function loadArea() {
+    if (!map || areaBusy || !S.center) return;
+    const c = map.getCenter();
+    const ne = map.getBounds().getNorthEast();
+    const r = Math.min(25, Math.max(3, Math.ceil(kmBetween(c.lat, c.lng, ne.lat, ne.lng) * 0.9)));
+    if (area && kmBetween(c.lat, c.lng, area.lat, area.lng) < area.r * 0.3 && Math.abs(r - area.r) <= area.r * 0.3) return;
+    areaBusy = true;
+    drawMarkers();
+    try {
+      const j = await fetch(`/api/stations?lat=${c.lat.toFixed(5)}&lng=${c.lng.toFixed(5)}&r=${r}&fuel=e10`).then((x) => x.json());
+      if (j && j.stations) { S.mapData = j; area = { lat: c.lat, lng: c.lng, r }; }
+    } catch (e) { /* остаются прежние станции */ }
+    areaBusy = false;
+    drawMarkers();
   }
 
   // ---------- «Ещё» ----------
@@ -379,7 +426,6 @@
   }
 
   function init() {
-    segInit('fuelSeg', 'fuel', load);
     segInit('radiusChips', 'r', load);
     segInit('sortSeg', 'sort', renderNear);
     $$('#tabs button').forEach((b) => {

@@ -75,7 +75,11 @@ main { padding: 6px 14px 14px; }
 .empty { text-align: center; color: var(--mute); padding: 30px 10px; }
 .note { color: var(--mute); font-size: 12.5px; }
 #map { height: calc(100vh - 210px - var(--tabs)); min-height: 320px; border-radius: var(--r); overflow: hidden; }
-.legend { display: flex; gap: 12px; justify-content: center; font-size: 12px; color: var(--mute); padding: 6px; }
+.legend { display: flex; gap: 6px; justify-content: center; align-items: center; font-size: 12px; color: var(--mute); padding: 6px; flex-wrap: wrap; }
+.legend .lg { background: transparent; border: 1.5px solid transparent; border-radius: 14px; padding: 4px 10px; font: inherit; font-weight: 600; cursor: pointer; }
+.legend .lg.good { color: #128a4a; } .legend .lg.mid { color: #c98a00; } .legend .lg.bad { color: #c2412d; }
+.legend .lg.on { border-color: currentColor; background: rgba(128,128,128,.12); }
+.legend .lg.dim { opacity: .4; }
 .pin { background: var(--card); border: 2px solid currentColor; border-radius: 10px; padding: 1px 5px; font: 700 12px system-ui; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.3); transform: translate(-50%, -100%); position: absolute; color: var(--mute); }
 .pin.good { color: var(--good); } .pin.mid { color: var(--mid); } .pin.bad { color: var(--bad); }
 .pin.ax { border-style: dashed; }
