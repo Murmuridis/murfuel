@@ -230,9 +230,13 @@ function first(...vals) {
   return null;
 }
 
-// ANWB сдвигает цены для сторонних запросов на неизвестную величину (до ±0,25 €),
-// поэтому к цене ANWB добавляется 0,25 € — это верхняя оценка, а не настоящая цена.
-export const ANWB_MARKUP = 0.25;
+// ANWB сдвигает цены для сторонних запросов, поэтому к цене ANWB добавляется поправка —
+// это индикативная оценка, а не настоящая цена. Поправка подобрана по сверке с картами
+// ANWB (NL, Veghel/Eindhoven/Den Bosch) и Google Maps/Petromap (BE, Антверпен), дек. 2026:
+// BE: реальная средняя ~1,72–1,73 против сырой медианы ANWB 1,659 → +0,07.
+export const ANWB_MARKUPS = { NL: 0.15, BE: 0.07 };
+export const ANWB_MARKUP_DEFAULT = 0.15;
+export const anwbMarkup = (c) => ANWB_MARKUPS[c] ?? ANWB_MARKUP_DEFAULT;
 
 export function parseAnwb(j, fuel) {
   const list = Array.isArray(j) ? j : j.value || j.data || j.items || j.pois || [];
@@ -262,9 +266,9 @@ export function parseAnwb(j, fuel) {
       brand: String(first(s.brand, s.brandName, s.title, '')).trim(),
       addr: [street, [first(ad.postalCode, ad.postcode, ''), city].filter(Boolean).join(' ')].filter(Boolean).join(', '),
       lat, lng,
-      price: p.price === null ? null : Math.round((p.price + ANWB_MARKUP) * 1000) / 1000,
+      price: p.price === null ? null : Math.round((p.price + anwbMarkup(country)) * 1000) / 1000,
       priceRaw: p.price,
-      markup: ANWB_MARKUP,
+      markup: anwbMarkup(country),
       fuel: p.fuel,
       exact: false,
       src: 'anwb',

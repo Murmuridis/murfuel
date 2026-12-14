@@ -47,7 +47,7 @@ assert.equal(S.pick(1.8, 1.9, 'e5').price, 1.9);
 assert.equal(S.pick(0, 9, '95').price, null);
 const nl = await (await st.onRequestGet(ctx('lat=51.616&lng=5.549&r=5'))).json();
 const v = nl.stations.find((x) => x.id === 'ANa1');
-assert.ok(v && !v.exact && v.priceRaw === 1.959 && v.price === 2.209, 'ANWB: +0,25 € и пометка');
+assert.ok(v && !v.exact && v.priceRaw === 1.959 && v.price === 2.109 && v.markup === 0.15, 'ANWB: +0,15 € (NL) и пометка');
 const be = await (await st.onRequestGet(ctx('lat=51.22&lng=4.40&r=5'))).json();
 const q8 = be.stations.find((x) => x.id === 'ANa2');
 assert.ok(q8 && q8.price <= 1.851 + 1e-9, 'BE: не выше официального максимума');
