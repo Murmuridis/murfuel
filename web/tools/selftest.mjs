@@ -30,7 +30,9 @@ console.log(JSON.stringify(await (await rf.onRequestGet(ctx('fuel=95'))).json())
 console.log('e5 BE', S.parseBestat({ facts: [{ Day: '13DEC26', Product: 'Euro Super 95 E5 (€/L)', 'Price incl. VAT': 1.902 }] }, 'e5'));
 console.log(['NL Veghel',51.616,5.549],[S.guessCountry(51.616,5.549), S.guessCountry(51.22,4.40), S.guessCountry(50.776,6.09), S.guessCountry(50.63,3.06), S.guessCountry(51.44,4.93)]);
 const hh = await (await h.onRequestGet(ctx('', { TANKERKOENIG_KEY: 'k' }))).json();
-console.log(JSON.stringify(hh.points['DE Aachen']), hh.anwbSample.slice(0,80));
+console.log(JSON.stringify(hh.points['DE Aachen']));
+const hr = await (await h.onRequestGet(ctx('part=refs', { TANKERKOENIG_KEY: 'k' }))).json();
+console.log(hr.part, String(hr.anwbSample).slice(0, 80));
 
 // ---- проверки: при ошибке сборка падает ----
 import assert from 'node:assert/strict';
