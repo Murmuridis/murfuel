@@ -288,6 +288,8 @@
     if (!window.L) { $('#map').innerHTML = '<div class="empty">Карта не загрузилась</div>'; return; }
     if (!map) {
       map = L.map('map', { zoomControl: true, attributionControl: true });
+      // вид задаём сразу: без него Leaflet не умеет считать границы и падает
+      map.setView([(S.center || DEFAULT).lat, (S.center || DEFAULT).lng], 11);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
       layer = L.layerGroup().addTo(map);
       map.on('moveend', () => {
@@ -296,6 +298,7 @@
         moveT = setTimeout(loadArea, 700);
       });
     }
+    map.invalidateSize();
     setTimeout(() => map.invalidateSize(), 50);
     if (!S.center) { map.setView([DEFAULT.lat, DEFAULT.lng], 11); return; }
     const key = `${S.center.lat},${S.center.lng},${S.r}`;
@@ -309,7 +312,8 @@
       circle = L.circle([S.center.lat, S.center.lng], { radius: S.r * 1000, color: '#0f3d2e', weight: 1, fillOpacity: 0.04 }).addTo(map);
       meMarker = L.marker([S.center.lat, S.center.lng], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(map);
       quiet = true;
-      map.fitBounds(circle.getBounds(), { padding: [10, 10] });
+      try { map.fitBounds(circle.getBounds(), { padding: [10, 10] }); }
+      catch (e) { map.setView([S.center.lat, S.center.lng], 11); }
       setTimeout(() => { quiet = false; }, 400);
     }
     drawMarkers();
@@ -341,8 +345,8 @@
   // станции для области, на которую сдвинули карту
   async function loadArea() {
     if (!map || areaBusy || !S.center) return;
-    const c = map.getCenter();
-    const ne = map.getBounds().getNorthEast();
+    let c, ne;
+    try { c = map.getCenter(); ne = map.getBounds().getNorthEast(); } catch (e) { return; }
     const r = Math.min(25, Math.max(3, Math.ceil(kmBetween(c.lat, c.lng, ne.lat, ne.lng) * 0.9)));
     if (area && kmBetween(c.lat, c.lng, area.lat, area.lng) < area.r * 0.3 && Math.abs(r - area.r) <= area.r * 0.3) return;
     areaBusy = true;
