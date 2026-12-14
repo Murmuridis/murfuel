@@ -252,7 +252,7 @@
 
   function openStation(s) {
     const l = navLinks(s);
-    const exactUrl = s.c === 'NL' || s.c === 'BE' ? `https://www.anwb.nl/verkeer/routeplanner?types=FUEL_STATION&latitude=${s.lat}&longitude=${s.lng}&zoom=16&expoints=rp_map` : s.c === 'NL' ? 'https://www.anwb.nl/auto/brandstof' : s.c === 'BE' ? 'https://www.carbu.com/belgique/' : s.c === 'DE' ? 'https://www.clever-tanken.de/' : 'https://www.prix-carburants.gouv.fr/';
+    const exactUrl = s.c === 'NL' || s.c === 'BE' ? `https://www.anwb.nl/verkeer/routeplanner?types=FUEL_STATION&latitude=${s.lat.toFixed(6)}&longitude=${s.lng.toFixed(6)}&zoom=16&expoints=rp_map` : s.c === 'NL' ? 'https://www.anwb.nl/auto/brandstof' : s.c === 'BE' ? 'https://www.carbu.com/belgique/' : s.c === 'DE' ? 'https://www.clever-tanken.de/' : 'https://www.prix-carburants.gouv.fr/';
     const gm = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.name, s.addr].filter(Boolean).join(', '))}`;
     const extra = s.c === 'BE' ? ` · <a href="https://petromap.eu/country/be" target="_blank" rel="noopener">Petromap</a> · <a href="https://fuelradar.be/" target="_blank" rel="noopener">FuelRadar</a>` : '';
     $('#sheet').innerHTML = `
