@@ -126,3 +126,4 @@ main { padding: 6px 14px 14px; }
   body { max-width: 760px; margin: 0 auto; }
   .tabs { max-width: 760px; margin: 0 auto; }
 }
+.sheet .big.good { color: var(--good); } .sheet .big.mid { color: var(--mid); } .sheet .big.bad { color: var(--bad); }
