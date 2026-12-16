@@ -51,6 +51,19 @@ const nl = await (await st.onRequestGet(ctx('lat=51.616&lng=5.549&r=5'))).json()
 const v = nl.stations.find((x) => x.id === 'ANa1');
 assert.equal(v.tier, 1, 'уровень ANWB');
 {
+  const L = [
+    { id: 'a', price: 1.9, exact: true, dist: 1 },
+    { id: 'b', price: 1.7, exact: true, dist: 4 },
+    { id: 'c', price: 1.75, exact: true, dist: 2 },
+    { id: 'd', price: 1.95, exact: true, dist: 0.5 },
+    { id: 'e', price: 1.8, exact: true, dist: 3, open: false },
+    { id: 'f', price: 1.65, exact: true, dist: 9, open: false },
+  ];
+  const g = S.pickNearestGood(L);
+  assert.equal(g && g.s.id, 'b', 'ближайшая заправка с нормальной ценой');
+  assert.equal(S.pickNearestGood([{ price: null, dist: 1 }]), null, 'без цен — нет');
+}
+{
   const mk = (price, tier, c = 'NL', fuel = 'e10') => ({ c, price, tier, fuel, exact: false });
   const L = [mk(2.0, 1), mk(2.15, 3), mk(2.0, 3), mk(2.15, 1), mk(2.06, null), mk(2.2, null), { c: 'FR', price: 1.8, exact: true }, mk(1.65, 1, 'BE'), mk(1.78, null, 'BE')];
   S.bandAnwb(L, { NL: 2.08, BE: { e10: 1.72, e5: 1.8 } });

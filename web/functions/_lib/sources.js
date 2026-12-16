@@ -292,6 +292,30 @@ export function bandAnwb(stations, refs) {
   }
 }
 
+/** Категория станции: good | mid | bad | none. Неточные — по band/tier, остальные — по трети цен среди всех станций. */
+export function stationClasses(stations) {
+  const ps = stations.filter((s) => s.price !== null && s.price !== undefined).map((s) => s.price).sort((a, b) => a - b);
+  const q = (f) => ps[Math.min(ps.length - 1, Math.floor(f * ps.length))];
+  const a = ps.length ? q(0.33) : 0;
+  const b = ps.length ? q(0.66) : 0;
+  const MAP = { 1: 'good', 2: 'mid', 3: 'bad' };
+  return stations.map((s) => {
+    if (s.price === null || s.price === undefined) return 'none';
+    if (!s.exact && (MAP[s.band] || MAP[s.tier])) return MAP[s.band] || MAP[s.tier];
+    return s.price <= a ? 'good' : s.price <= b ? 'mid' : 'bad';
+  });
+}
+
+/** Ближайшая станция с нормальной ценой (категория good); станции отсортированы произвольно. */
+export function pickNearestGood(stations) {
+  const cls = stationClasses(stations);
+  let best = null;
+  stations.forEach((s, i) => {
+    if (cls[i] === 'good' && s.open !== false && (best === null || s.dist < best.s.dist)) best = { s, c: cls[i] };
+  });
+  return best;
+}
+
 export function parseAnwb(j, fuel) {
   const list = Array.isArray(j) ? j : j.value || j.data || j.items || j.pois || [];
   const out = [];

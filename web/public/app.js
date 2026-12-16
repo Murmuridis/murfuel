@@ -72,7 +72,7 @@
   const TIERCLS = { 1: 'good', 2: 'mid', 3: 'bad' };
   // Неточные цены (NL, BE) цифрой не показываем: только оценка — цвет и €, €€, €€€.
   const stCls = (tier, s) => (!s.exact && s.price != null ? TIERCLS[s.band] || TIERCLS[s.tier] || tier(s.price) : tier(s.price));
-  const BANDS = { good: ['€', 'дёшево'], mid: ['€€', 'средне'], bad: ['€€€', 'дорого'] };
+  const BANDS = { good: ['€', 'норма'], mid: ['€€', 'средне'], bad: ['€€€', 'дорого'] };
   const priceTxt = (tier, s) => (s.price == null ? '—' : s.exact ? fmt(s.price) : (BANDS[stCls(tier, s)] || ['≈'])[0]);
   const bandWord = (tier, s) => (BANDS[stCls(tier, s)] || ['', 'неизвестно'])[1];
 
@@ -185,7 +185,7 @@
         <div class="p ${best ? stCls(tier, best) : 'none'}">${best ? priceTxt(tier, best) : '—'}</div></div>
         ${refLine(c)}</div>`;
     }
-    h += `<p class="note">Цены: Франция и Германия — официальные данные; Нидерланды и Бельгия — точных цен нет, показываем только оценку цветом (€ дёшево, €€ средне, €€€ дорого): цены ANWB сопоставлены со средней ценой по стране и уровнем ANWB. ${S.data.ts ? 'Обновлено ' + new Date(S.data.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''}</p>`;
+    h += `<p class="note">Цены: Франция и Германия — официальные данные; Нидерланды и Бельгия — точных цен нет, показываем только оценку цветом (€ норма, €€ средне, €€€ дорого): цены ANWB сопоставлены со средней ценой по стране и уровнем ANWB. ${S.data.ts ? 'Обновлено ' + new Date(S.data.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''}</p>`;
     el.innerHTML = h;
     bindStations(el);
   }
@@ -343,7 +343,7 @@
       m.addTo(layer);
     }
     const lg = (k, t) => `<button class="lg ${k}${sel === k ? ' on' : ''}${sel && sel !== k ? ' dim' : ''}" data-k="${k}">● ${t} ${counts[k]}</button>`;
-    $('#legend').innerHTML = lg('good', 'дёшево') + lg('mid', 'средне') + lg('bad', 'дорого') + (areaBusy ? '<span>обновляю…</span>' : '');
+    $('#legend').innerHTML = lg('good', 'норма') + lg('mid', 'средне') + lg('bad', 'дорого') + (areaBusy ? '<span>обновляю…</span>' : '');
     $$('#legend .lg').forEach((b) => { b.onclick = () => { S.mapTier = S.mapTier === b.dataset.k ? null : b.dataset.k; drawMarkers(); }; });
   }
 
