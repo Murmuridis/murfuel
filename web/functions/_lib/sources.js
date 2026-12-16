@@ -269,6 +269,29 @@ export function calibrateAnwb(stations) {
   }
 }
 
+/**
+ * Оценка «дёшево / средне / дорого» для неточных цен (ANWB, NL и BE) — вместо цифры.
+ * Сопоставляем скорректированную цену со средней по стране (CBS в NL, максимум по закону минус 0,08 € в BE)
+ * и с уровнем самого ANWB (1–3), в котором уже учтена история цен по станции.
+ * refs: { NL: число, BE: { e10: число, e5: число } }. Ставит s.band = 1 | 2 | 3 (или null).
+ */
+export function bandAnwb(stations, refs) {
+  for (const s of stations) {
+    if (!s || s.exact || s.price === null || s.price === undefined) continue;
+    const R = s.c === 'NL' ? refs.NL : s.c === 'BE' ? refs.BE && refs.BE[s.fuel] : null;
+    const t = s.tier >= 1 && s.tier <= 3 ? s.tier : null;
+    if (!R) { s.band = t; continue; }
+    const d = s.price - R;
+    const base = d <= -0.04 ? 1 : d >= 0.05 ? 3 : 2;
+    let b = base;
+    if (t) {
+      if (Math.abs(base - t) === 2) b = 2; // источники спорят — честно «средне»
+      else if (base === 2) b = t === 1 && d <= 0 ? 1 : t === 3 && d >= 0 ? 3 : 2;
+    }
+    s.band = b;
+  }
+}
+
 export function parseAnwb(j, fuel) {
   const list = Array.isArray(j) ? j : j.value || j.data || j.items || j.pois || [];
   const out = [];

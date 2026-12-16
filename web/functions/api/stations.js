@@ -1,6 +1,6 @@
 // GET /api/stations?lat=51.6&lng=5.5&r=15&fuel=95|e10|e5
 // Заправки в радиусе по всем четырём странам, дешёвые сверху.
-import { anwbNear, calibrateAnwb, beReference, boxHits, cached, dist, franceNear, germanyNear, json, osmNear } from '../_lib/sources.js';
+import { anwbNear, bandAnwb, calibrateAnwb, beReference, nlReference, boxHits, cached, dist, franceNear, germanyNear, json, osmNear } from '../_lib/sources.js';
 
 const COUNTRIES = ['NL', 'BE', 'DE', 'FR'];
 
@@ -57,18 +57,32 @@ export async function collect(ctx, lat, lng, r, fuel) {
 
   calibrateAnwb(all);
 
-  // В Бельгии цена по закону не может быть выше официального максимума — ограничиваем индикативную цену им.
-  if (all.some((s) => s && s.c === 'BE' && !s.exact && s.price !== null)) {
+  // Справочные цены: максимум по закону в Бельгии и средняя по стране (CBS) в Нидерландах.
+  const refs = { NL: null, BE: {} };
+  const hasBE = all.some((s) => s && s.c === 'BE' && !s.exact && s.price !== null);
+  const hasNL = all.some((s) => s && s.c === 'NL' && !s.exact && s.price !== null);
+  if (hasBE) {
     try {
-      const refs = {};
-      for (const f of ['e10', 'e5']) refs[f] = (await cached(ctx, `ref:be:${f}`, 3 * 3600, () => beReference(f))).price;
+      for (const f of ['e10', 'e5']) refs.BE[f] = (await cached(ctx, `ref:be:${f}`, 3 * 3600, () => beReference(f))).price;
+      // В Бельгии цена по закону не может быть выше официального максимума — ограничиваем индикативную цену им.
       for (const s of all) {
-        if (s && s.c === 'BE' && !s.exact && s.price !== null && refs[s.fuel] && s.price > refs[s.fuel]) s.price = refs[s.fuel];
+        if (s && s.c === 'BE' && !s.exact && s.price !== null && refs.BE[s.fuel] && s.price > refs.BE[s.fuel]) s.price = refs.BE[s.fuel];
       }
     } catch (e) {
       sources['fod-max'] = { ok: false, error: String(e.message || e) };
     }
   }
+  if (hasNL) {
+    try {
+      refs.NL = (await cached(ctx, 'ref:nl', 3 * 3600, () => nlReference(ctx))).price || null;
+    } catch (e) {
+      sources.cbs = { ok: false, error: String(e.message || e) };
+    }
+  }
+  // типичный уровень цен в Бельгии на 0,08 € ниже максимума по закону
+  const refBand = { NL: refs.NL, BE: {} };
+  for (const f of Object.keys(refs.BE)) if (refs.BE[f]) refBand.BE[f] = Math.round((refs.BE[f] - 0.08) * 1000) / 1000;
+  bandAnwb(all, refBand);
 
   const out = [];
   const seen = new Set();

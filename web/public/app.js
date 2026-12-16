@@ -70,7 +70,11 @@
   }
   // Для индикативных цен ANWB цвет берём из уровня ANWB (1 дёшево … 3 дорого), как на их карте.
   const TIERCLS = { 1: 'good', 2: 'mid', 3: 'bad' };
-  const stCls = (tier, s) => (!s.exact && s.price != null && TIERCLS[s.tier] ? TIERCLS[s.tier] : tier(s.price));
+  // Неточные цены (NL, BE) цифрой не показываем: только оценка — цвет и €, €€, €€€.
+  const stCls = (tier, s) => (!s.exact && s.price != null ? TIERCLS[s.band] || TIERCLS[s.tier] || tier(s.price) : tier(s.price));
+  const BANDS = { good: ['€', 'дёшево'], mid: ['€€', 'средне'], bad: ['€€€', 'дорого'] };
+  const priceTxt = (tier, s) => (s.price == null ? '—' : s.exact ? fmt(s.price) : (BANDS[stCls(tier, s)] || ['≈'])[0]);
+  const bandWord = (tier, s) => (BANDS[stCls(tier, s)] || ['', 'неизвестно'])[1];
 
   // ---------- навигация ----------
   function navLinks(s) {
@@ -150,10 +154,10 @@
     if (top) {
       const prices = P.map((s) => s.price).sort((a, b) => a - b);
       const med = prices[Math.floor(prices.length / 2)];
-      const save = (med - top.price) * 50;
+      const save = top.exact ? (med - top.price) * 50 : 0;
       h += `<div class="card hero">
-        <div class="k">Дешевле всего в радиусе ${S.r} км ${top.exact ? '' : '<span class="badge ax" style="background:rgba(255,255,255,.2);color:#fff">≈ индикативная цена</span>'}</div>
-        <div class="price">${fmt(top.price)} <small>€/л</small></div>
+        <div class="k">Дешевле всего в радиусе ${S.r} км ${top.exact ? '' : '<span class="badge ax" style="background:rgba(255,255,255,.2);color:#fff">точной цены нет</span>'}</div>
+        ${top.exact ? `<div class="price">${fmt(top.price)} <small>€/л</small></div>` : `<div class="price">${bandWord(tier, top)} <small>${priceTxt(tier, top)}</small></div>`}
         <div class="who">${FLAGS[top.c] || ''} ${esc(top.name)}</div>
         <div class="meta">${esc(top.addr)} · ${km(top.dist)} · ${FUEL[top.fuel]}${top.upd ? ' · ' + ago(top.upd) : ''}</div>
         ${save >= 0.5 ? `<div class="meta">На 50 л экономия ≈ ${save.toFixed(2).replace('.', ',')} € против средней цены рядом</div>` : ''}
@@ -161,7 +165,7 @@
       </div>`;
       const ax = P.find((s) => !s.exact);
       if (exact.length && ax && ax.price < top.price - 0.005) {
-        h += `<div class="card"><div class="note"><span class="badge ax">≈</span> Возможно дешевле (индикативная цена): <b>${fmt(ax.price)}</b> — ${FLAGS[ax.c]} ${esc(ax.name)}, ${km(ax.dist)}. Это данные ANWB с поправкой, не настоящая цена — проверьте на месте.</div></div>`;
+        h += `<div class="card"><div class="note"><span class="badge ax">≈</span> Возможно дешевле: ${FLAGS[ax.c]} ${esc(ax.name)}, ${km(ax.dist)} — оценка «${bandWord(tier, ax)}». Точной цены нет, только оценка по данным ANWB, проверьте на месте.</div></div>`;
       }
     } else {
       h += `<div class="card"><div class="empty">В радиусе ${S.r} км нет заправок с ценой.<br>Увеличьте радиус или выберите другое место.</div></div>`;
@@ -178,10 +182,10 @@
       h += `<div class="card"><div class="ctry" ${best ? `data-id="${esc(best.id)}" style="cursor:pointer"` : ''}>
         <div class="flag">${FLAGS[c]}</div>
         <div><h4>${NAMES[c]}</h4><div class="s">${sub}</div></div>
-        <div class="p ${best ? stCls(tier, best) : 'none'}">${best ? fmt(best.price) : '—'}</div></div>
+        <div class="p ${best ? stCls(tier, best) : 'none'}">${best ? priceTxt(tier, best) : '—'}</div></div>
         ${refLine(c)}</div>`;
     }
-    h += `<p class="note">Цены: Франция и Германия — официальные данные; Нидерланды и Бельгия — индикативные цены: данные карты ANWB с поправкой на искажение (калибровка по сверке с картой ANWB и Google Maps). ${S.data.ts ? 'Обновлено ' + new Date(S.data.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''}</p>`;
+    h += `<p class="note">Цены: Франция и Германия — официальные данные; Нидерланды и Бельгия — точных цен нет, показываем только оценку цветом (€ дёшево, €€ средне, €€€ дорого): цены ANWB сопоставлены со средней ценой по стране и уровнем ANWB. ${S.data.ts ? 'Обновлено ' + new Date(S.data.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''}</p>`;
     el.innerHTML = h;
     bindStations(el);
   }
@@ -215,7 +219,7 @@
     if (!list.length) { el.innerHTML = `<div class="empty">Ничего не найдено в радиусе ${S.r} км.</div>`; return; }
     el.innerHTML = list.slice(0, 200).map((s) => `
       <button class="row" data-id="${esc(s.id)}">
-        <div class="pr ${stCls(tier, s)}">${fmt(s.price)}</div>
+        <div class="pr ${stCls(tier, s)}">${priceTxt(tier, s)}</div>
         <div style="min-width:0"><div class="nm">${esc(s.name)} ${s.exact ? '' : s.price != null ? '<span class="badge ax">≈</span>' : ''}${s.open === false ? ' <span class="badge cl">закрыто</span>' : ''}</div>
           <div class="ad">${esc(s.addr)}${s.price != null ? ' · ' + FUEL[s.fuel] : ''}${s.upd ? ' · ' + ago(s.upd) : ''}</div></div>
         <div class="ds"><div class="f">${FLAGS[s.c] || ''}</div>${km(s.dist)}</div>
@@ -255,14 +259,15 @@
 
   function openStation(s) {
     const l = navLinks(s);
+    const tr = tiers((S.mapData || S.data || {}).stations || []);
     const exactUrl = s.c === 'NL' || s.c === 'BE' ? `https://www.anwb.nl/verkeer/routeplanner?types=FUEL_STATION&latitude=${s.lat.toFixed(6)}&longitude=${s.lng.toFixed(6)}&zoom=16&expoints=rp_map` : s.c === 'NL' ? 'https://www.anwb.nl/auto/brandstof' : s.c === 'BE' ? 'https://www.carbu.com/belgique/' : s.c === 'DE' ? 'https://www.clever-tanken.de/' : 'https://www.prix-carburants.gouv.fr/';
     const gm = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.name, s.addr].filter(Boolean).join(', '))}`;
     const extra = s.c === 'BE' ? ` · <a href="https://petromap.eu/country/be" target="_blank" rel="noopener">Petromap</a> · <a href="https://fuelradar.be/" target="_blank" rel="noopener">FuelRadar</a>` : '';
     $('#sheet').innerHTML = `
       <h3>${FLAGS[s.c] || ''} ${esc(s.name)}</h3>
       <div class="note">${esc(s.addr)}${s.dist != null ? ' · ' + km(s.dist) : ''}</div>
-      <div class="big">${fmt(s.price)} <small style="font-size:16px">€/л</small></div>
-      <div>${s.price != null ? FUEL[s.fuel] + ' · ' : ''}${s.exact ? '<span class="badge ex">официальная цена</span>' : s.price != null ? `<span class="badge ax">≈ индикативная цена: ANWB ${fmt(s.priceRaw)}${s.calib ? ', скорректировано' : ' + ' + String(s.markup ?? 0.15).replace('.', ',') + ' €'}</span>` : '<span class="badge ax">цены нет</span>'}
+      <div class="big ${s.exact ? '' : stCls(tr, s)}">${s.exact ? `${fmt(s.price)} <small style="font-size:16px">€/л</small>` : s.price != null ? `${priceTxt(tr, s)} <small style="font-size:16px">${bandWord(tr, s)}</small>` : '—'}</div>
+      <div>${s.price != null ? FUEL[s.fuel] + ' · ' : ''}${s.exact ? '<span class="badge ex">официальная цена</span>' : s.price != null ? '<span class="badge ax">точной цены нет: оценка по сравнению со средней по стране и данным ANWB</span>' : '<span class="badge ax">цены нет</span>'}
         ${s.upd ? ' · ' + ago(s.upd) : ''}${s.open === false ? ' <span class="badge cl">сейчас закрыто</span>' : ''}</div>
       <div class="note" style="margin-top:6px">Источник: ${esc(SRC[s.src] || s.src)}${!s.exact ? ` · проверить цену: <a href="${exactUrl}" target="_blank" rel="noopener">${s.c === 'NL' || s.c === 'BE' ? 'карта ANWB' : 'сайт'}</a>${extra} · <a href="${gm}" target="_blank" rel="noopener">цена в Google Maps</a>` : ''}</div>
       <div class="navs">
@@ -332,7 +337,7 @@
     for (const s of all.slice().reverse()) {
       const c = cls0(s);
       if (sel && c !== sel) continue;
-      const label = s.price != null ? fmt(s.price).slice(0, 4) : '⛽';
+      const label = s.price != null ? (s.exact ? fmt(s.price).slice(0, 4) : priceTxt(tier, s)) : '⛽';
       const m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: `<div class="pin ${c + (s.exact ? '' : ' ax')}">${label}</div>`, iconSize: [0, 0] }) });
       m.on('click', () => openStation(s));
       m.addTo(layer);

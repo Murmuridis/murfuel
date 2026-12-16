@@ -50,6 +50,12 @@ assert.equal(S.pick(0, 9, '95').price, null);
 const nl = await (await st.onRequestGet(ctx('lat=51.616&lng=5.549&r=5'))).json();
 const v = nl.stations.find((x) => x.id === 'ANa1');
 assert.equal(v.tier, 1, 'уровень ANWB');
+{
+  const mk = (price, tier, c = 'NL', fuel = 'e10') => ({ c, price, tier, fuel, exact: false });
+  const L = [mk(2.0, 1), mk(2.15, 3), mk(2.0, 3), mk(2.15, 1), mk(2.06, null), mk(2.2, null), { c: 'FR', price: 1.8, exact: true }, mk(1.65, 1, 'BE'), mk(1.78, null, 'BE')];
+  S.bandAnwb(L, { NL: 2.08, BE: { e10: 1.72, e5: 1.8 } });
+  assert.deepEqual(L.map((s) => s.band), [1, 3, 2, 2, 2, 3, undefined, 1, 3], 'оценка дёшево/средне/дорого');
+}
 assert.ok(v && !v.exact && v.priceRaw === 1.959 && v.price === 2.109 && v.markup === 0.15, 'ANWB: +0,15 € (NL) и пометка');
 const be = await (await st.onRequestGet(ctx('lat=51.22&lng=4.40&r=5'))).json();
 const q8 = be.stations.find((x) => x.id === 'ANa2');
