@@ -70,9 +70,17 @@
     var got = null;
     for (var i = 0; i < OVERPASS.length && !got; i++) {
       try {
-        var res = await fetch(OVERPASS[i], { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+        var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 7000);
+        var res = await fetch(OVERPASS[i], { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
+        clearTimeout(tm);
         if (res.ok) got = await res.json();
       } catch (e) { /* следующий сервер */ }
+    }
+    if (!got) {
+      try {
+        var pr = await fetch('/api/parking?lat=' + c.lat.toFixed(5) + '&lng=' + c.lng.toFixed(5) + '&r=' + r);
+        if (pr.ok) got = await pr.json();
+      } catch (e) { /* нет сети */ }
     }
     parkBusy = false;
     if (!got) { MF.toast('Парковки не загрузились'); setParkBtn(); return; }

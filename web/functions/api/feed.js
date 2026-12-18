@@ -57,7 +57,8 @@ function parseFeed(body) {
     let link = clean(tag(b, 'link'));
     if (!link) { const lm = /<link[^>]*href="([^"]+)"/i.exec(b); link = lm ? dec(lm[1]) : ''; }
     if (title.length < 4) continue;
-    out.push({ t: title, x: cut(clean(desc), 300), l: link });
+    let x = clean(desc).replace(/\s+[a-z0-9]+(?:-[a-z0-9]+)+\s*$/i, '').replace(/\s+(?:Webmaster|Admin)-[A-Za-z0-9]+\s*$/, '');
+    out.push({ t: title, x: cut(x, 300), l: link });
     if (out.length >= 40) break;
   }
   return out;
