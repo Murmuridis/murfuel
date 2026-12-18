@@ -30,7 +30,21 @@
     refs: null,
     loading: false,
     error: null,
-    tab: 'best',
+    tab: 'map',
+    theme: store.get('theme', 'auto'), // auto | day | night
+    showBest: store.get('showBest', false),
+  };
+
+  // общий объект для extra.js (темы, парковки, советы, тест, моё положение)
+  const MF = window.MF = {
+    S: S, mapHooks: [], mapObj: null,
+    mapReady(m) { MF.mapObj = m; MF.mapHooks.forEach((f) => f(m)); },
+    onMap(f) { MF.mapHooks.push(f); if (MF.mapObj) f(MF.mapObj); },
+    syncTabs() {
+      const b = document.getElementById('tabBestBtn');
+      if (b) b.style.display = S.showBest ? '' : 'none';
+      if (!S.showBest && S.tab === 'best') { const m = document.querySelector('#tabs [data-t="map"]'); if (m) m.click(); }
+    },
   };
 
   const $ = (s, el) => (el || document).querySelector(s);
@@ -217,7 +231,12 @@
     const tier = tiers(list);
     $('#nearCount').textContent = `${list.length} заправок · ${S.r} км`;
     if (!list.length) { el.innerHTML = `<div class="empty">Ничего не найдено в радиусе ${S.r} км.</div>`; return; }
-    el.innerHTML = list.slice(0, 200).map((s) => `
+    // ближайшая заправка с нормальной ценой (категория «норма»), как виджет в приложении
+    const ng = list.filter((s) => s.price != null && s.open !== false && stCls(tier, s) === 'good').sort((a, b) => a.dist - b.dist)[0];
+    const ngHtml = ng ? `<button class="row near-good" data-id="${esc(ng.id)}" style="grid-template-columns:1fr">
+        <div><div class="k">Ближайшая с нормальной ценой · ${km(ng.dist)}</div>
+        <div class="t"><b>${FLAGS[ng.c] || ''} ${esc(ng.name)}</b><span>${priceTxt(tier, ng)}</span></div></div></button>` : '';
+    el.innerHTML = ngHtml + list.slice(0, 200).map((s) => `
       <button class="row" data-id="${esc(s.id)}">
         <div class="pr ${stCls(tier, s)}">${priceTxt(tier, s)}</div>
         <div style="min-width:0"><div class="nm">${esc(s.name)} ${s.exact ? '' : s.price != null ? '<span class="badge ax">≈</span>' : ''}${s.open === false ? ' <span class="badge cl">закрыто</span>' : ''}</div>
@@ -297,6 +316,7 @@
       map.setView([(S.center || DEFAULT).lat, (S.center || DEFAULT).lng], 11);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
       layer = L.layerGroup().addTo(map);
+      MF.mapReady(map);
       map.on('moveend', () => {
         if (quiet) return;
         clearTimeout(moveT);
@@ -313,9 +333,9 @@
       area = null;
       S.mapData = null;
       if (circle) circle.remove();
-      if (meMarker) meMarker.remove();
-      circle = L.circle([S.center.lat, S.center.lng], { radius: S.r * 1000, color: '#0f3d2e', weight: 1, fillOpacity: 0.04 }).addTo(map);
-      meMarker = L.marker([S.center.lat, S.center.lng], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(map);
+      if (meMarker) { meMarker.remove(); meMarker = null; }
+      circle = L.circle([S.center.lat, S.center.lng], { radius: S.r * 1000, color: '#1f9d55', weight: 1, fillOpacity: 0.04 }).addTo(map);
+      if (S.center.gps) meMarker = L.marker([S.center.lat, S.center.lng], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(map);
       quiet = true;
       try { map.fitBounds(circle.getBounds(), { padding: [10, 10] }); }
       catch (e) { map.setView([S.center.lat, S.center.lng], 11); }
@@ -372,6 +392,9 @@
       <div class="card">
         <div class="opt"><span>Навигатор по кнопке «Поехать»</span>
           <select id="navSel"><option value="ask">Спрашивать</option><option value="waze">Waze</option><option value="google">Google Maps</option>${isIOS ? '<option value="apple">Apple Карты</option>' : ''}</select></div>
+        <div class="opt"><span>Оформление</span>
+          <select id="themeSel"><option value="auto">Авто (день 7–19)</option><option value="day">День</option><option value="night">Ночь</option></select></div>
+        <div class="opt"><span>Вкладка «Лучшая цена»</span><input type="checkbox" id="bestChk"></div>
         <div class="opt"><span>Место поиска</span><button class="btn" id="morePlace">${esc(S.center ? S.center.name : '—')}</button></div>
         <div class="opt"><span>Обновить цены</span><button class="btn" id="reload">⟳ Обновить</button></div>
       </div>
@@ -388,6 +411,10 @@
     const sel = $('#navSel');
     sel.value = S.nav;
     sel.onchange = () => { S.nav = sel.value; store.set('nav', S.nav); toast('Сохранено'); };
+    const ts = $('#themeSel'); ts.value = S.theme;
+    ts.onchange = () => { S.theme = ts.value; store.set('theme', S.theme); MF.applyTheme(); };
+    const bc = $('#bestChk'); bc.checked = !!S.showBest;
+    bc.onchange = () => { S.showBest = bc.checked; store.set('showBest', S.showBest); MF.syncTabs(); };
     $('#reload').onclick = load;
     $('#morePlace').onclick = openPlace;
   }
@@ -442,11 +469,13 @@
         S.tab = b.dataset.t;
         $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
         $$('.tab').forEach((t) => t.classList.toggle('on', t.id === 'tab-' + S.tab));
-        $('.controls').style.display = S.tab === 'more' ? 'none' : '';
+        $('.controls').style.display = ['more', 'tips', 'quiz'].includes(S.tab) ? 'none' : '';
         if (S.tab === 'map') renderMap();
+        if (MF.onTab) MF.onTab(S.tab);
         window.scrollTo(0, 0);
       };
     });
+    MF.syncTabs();
     $('#placeBtn').onclick = openPlace;
     $('#sheetBg').onclick = closeSheets;
     $('#placeInput').oninput = searchPlace;
@@ -456,5 +485,6 @@
     load();
   }
 
+  Object.assign(MF, { store, esc, km, hav, navLinks, toast, openSheet, closeSheets, isIOS, renderMap: () => { if (S.tab === 'map') renderMap(); }, getCenter: () => S.center });
   init();
 })();

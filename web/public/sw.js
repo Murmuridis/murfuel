@@ -1,6 +1,6 @@
 // MurFuel: оболочка сайта работает без сети, цены — всегда свежие из сети.
-const C = 'murfuel-v2';
-const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];
+const C = 'murfuel-v3';
+const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/extra.js', '/data.js', '/signs.js', '/icon.svg', '/manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

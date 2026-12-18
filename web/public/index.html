@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MurFuel — бензин 95 дешевле</title>
-<meta name="theme-color" content="#0f3d2e">
+<meta name="theme-color" content="#ffffff" id="themeColor">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="/style.css">
+<script>(function(){try{var m=JSON.parse(localStorage.getItem("mf_theme")||"\"auto\"");var h=new Date().getHours();var n=m==="night"||(m!=="day"&&(h<7||h>=19));document.documentElement.setAttribute("data-theme",n?"night":"day");}catch(e){document.documentElement.setAttribute("data-theme","day");}})();</script>
 </head>
 <body>
 <header class="top">
@@ -24,21 +25,28 @@
 </div>
 
 <main>
-  <section id="tab-best" class="tab on"></section>
+  <section id="tab-best" class="tab"></section>
   <section id="tab-near" class="tab">
     <div class="sortbar"><span id="nearCount"></span>
       <div class="seg small" id="sortSeg"><button data-v="price" class="on">дешевле</button><button data-v="dist">ближе</button></div>
     </div>
     <div id="nearList" class="list"></div>
   </section>
-  <section id="tab-map" class="tab"><div id="map"></div><div class="legend" id="legend"></div></section>
+  <section id="tab-map" class="tab on"><div class="mapwrap"><div id="map"></div>
+    <div class="mapbtns"><button class="chipbtn" id="parkBtn" aria-pressed="false">🅿️ Парковки</button></div>
+    <button class="fab" id="meBtn" aria-label="Где я">📍</button></div>
+    <div class="legend" id="legend"></div></section>
+  <section id="tab-tips" class="tab"></section>
+  <section id="tab-quiz" class="tab"></section>
   <section id="tab-more" class="tab"></section>
 </main>
 
 <nav class="tabs" id="tabs">
-  <button data-t="best" class="on"><span>🏆</span>Лучшая цена</button>
+  <button data-t="best" id="tabBestBtn" style="display:none"><span>🏆</span>Лучшая</button>
   <button data-t="near"><span>⛽</span>Рядом</button>
-  <button data-t="map"><span>🗺️</span>Карта</button>
+  <button data-t="map" class="on"><span>🗺️</span>Карта</button>
+  <button data-t="tips"><span>💡</span>Советы</button>
+  <button data-t="quiz"><span>🎓</span>ПДД</button>
   <button data-t="more"><span>⚙️</span>Ещё</button>
 </nav>
 
@@ -55,6 +63,9 @@
 <div class="toast" id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/data.js"></script>
+<script src="/signs.js"></script>
 <script src="/app.js"></script>
+<script src="/extra.js"></script>
 </body>
 </html>
