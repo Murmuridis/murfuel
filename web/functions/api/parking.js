@@ -18,6 +18,7 @@ export async function onRequestGet({ request }) {
       const res = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'MurFuel/1.0 (https://murfuel.pages.dev)', 'Accept': 'application/json' }, signal: AbortSignal.timeout(12000) });
       if (!res.ok) { dbg.push(new URL(h).host + ':' + res.status); continue; }
       const body = await res.text();
+      try { if (!Array.isArray(JSON.parse(body).elements)) throw 0; } catch (e) { dbg.push(new URL(h).host + ':bad'); continue; }
       const out = new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600' } });
       await cache.put(key, out.clone());
       return out;
