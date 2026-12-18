@@ -12,15 +12,16 @@ export async function onRequestGet({ request }) {
   if (hit) return hit;
   const a = 'around:' + r * 1000 + ',' + lat.toFixed(5) + ',' + lng.toFixed(5);
   const q = '[out:json][timeout:20];(node["amenity"="parking"](' + a + ');way["amenity"="parking"](' + a + '););out center tags 150;';
+  const dbg = [];
   for (const h of HOSTS) {
     try {
       const res = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'MurFuel/1.0 (https://murfuel.pages.dev)', 'Accept': 'application/json' }, signal: AbortSignal.timeout(12000) });
-      if (!res.ok) continue;
+      if (!res.ok) { dbg.push(new URL(h).host + ':' + res.status); continue; }
       const body = await res.text();
       const out = new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600' } });
       await cache.put(key, out.clone());
       return out;
-    } catch (e) { /* следующий */ }
+    } catch (e) { dbg.push(new URL(h).host + ':' + String(e).slice(0, 60)); }
   }
-  return new Response('{"error":"upstream"}', { status: 502, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify({ error: 'upstream', dbg }), { status: 502, headers: { 'Content-Type': 'application/json' } });
 }
