@@ -14,7 +14,7 @@ export async function onRequestGet({ request }) {
   const q = '[out:json][timeout:20];(node["amenity"="parking"](' + a + ');way["amenity"="parking"](' + a + '););out center tags 150;';
   for (const h of HOSTS) {
     try {
-      const res = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(12000) });
+      const res = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'MurFuel/1.0 (https://murfuel.pages.dev)', 'Accept': 'application/json' }, signal: AbortSignal.timeout(12000) });
       if (!res.ok) continue;
       const body = await res.text();
       const out = new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600' } });
